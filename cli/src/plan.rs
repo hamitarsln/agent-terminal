@@ -61,6 +61,7 @@ pub struct Plan {
     pub refused: Option<String>,
     pub asked: bool,            // a model was asked: what it heard is worth keeping
     pub heard: String,          // the picks as the model's own answer line: what training learns from
+    pub answer: String,         // the model's line as it came, for the exam
     pub seen: Vec<String>,      // what was offered, folders with a last /
     pub steps: Vec<String>,     // dim lines for Show steps
 }
@@ -80,6 +81,40 @@ pub fn fold(s: &str) -> String {
             _ => c.to_lowercase().collect(),
         }
     }).collect()
+}
+
+/// The folded sentence names the folded stem: it starts a word there, and the word ends with it, goes on after an
+/// apostrophe or with a Turkish or English ending (notları, foto-arsiv'e, apps), or goes on at all after 4 letters or more.
+/// So "a" is not named by "bunu sil", nor "not" by "notları".
+fn names(said: &str, stem: &str) -> bool {
+    const ENDS: &[&str] = &["i", "u", "yi", "yu", "a", "e", "ya", "ye", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "in", "un",
+        "nin", "nun", "yin", "yun", "la", "le", "yla", "yle", "lar", "ler", "lari", "leri", "larda", "lerde", "daki", "deki", "taki",
+        "teki", "ki", "ni", "nu", "na", "ne", "nda", "nde", "ndan", "nden", "si", "su", "sini", "sunu", "s", "es"];
+    if stem.is_empty() { return false }
+    let word = |c: char| c.is_alphanumeric();
+    said.match_indices(stem).any(|(i, _)| {
+        if said[..i].chars().next_back().is_some_and(word) { return false }
+        let rest: String = said[i + stem.len()..].chars().take_while(|&c| word(c)).collect();
+        rest.is_empty() || stem.chars().count() >= 4 || ENDS.contains(&rest.as_str())
+    })
+}
+
+/// The sentence says not to, or tells what was already done: "notları silme", "sakın taşıma", "i moved it yesterday".
+/// A changing job then waits on the prompt whatever Settings let run alone. "silmek istiyorum" is still a wish.
+fn told_not(said: &str) -> bool {
+    const WORDS: &[&str] = &["don't", "dont", "never", "not", "didn't", "didnt", "already", "yesterday", "earlier", "ago", "deleted",
+        "moved", "renamed", "copied", "removed", "trashed", "sakin", "asla", "dun", "zaten", "onceden", "hayir", "dokunma"];
+    const VERBS: &[&str] = &["sil", "kaldir", "at", "tasi", "kopyala", "adlandir", "degistir", "yap", "koy"];
+    let s = fold(said).replace('\u{2019}', "'");
+    let ws: Vec<&str> = s.split(|c: char| !c.is_alphanumeric() && c != '\'').filter(|w| !w.is_empty()).collect();
+    ws.windows(2).any(|p| p == ["do", "not"]) || ws.iter().any(|w| {
+        WORDS.contains(w) || VERBS.iter().any(|v| w.strip_prefix(v).is_some_and(|r| {
+            let r = ["in", "il", "n"].iter().find_map(|x| r.strip_prefix(x).filter(|t| t.starts_with(['d', 't']) || t.starts_with("mis"))).unwrap_or(r);
+            ((r.starts_with("me") || r.starts_with("ma")) && !r[2..].starts_with('k'))   // silme, taşıma; not silmek
+                || r.starts_with("mis")                                                   // silinmiş
+                || (r.len() >= 2 && matches!(&r[..2], "di" | "du" | "ti" | "tu"))          // sildim, taşındı, attı
+        }))
+    })
 }
 
 fn basename(s: &str) -> &str { s.rsplit('/').next().unwrap_or(s) }
@@ -130,7 +165,7 @@ fn list(dir: &str) -> Vec<(String, bool)> {
 
 impl Ctx {
     fn expand(&self, s: &str) -> String {
-        let Some(r) = s.strip_prefix('~') else { return s.into() };
+        let Some(r) = s.strip_prefix('~').filter(|r| r.is_empty() || r.starts_with('/')) else { return s.into() };   // ~notes.txt is a file
         let p = format!("{}{r}", self.home);
         // Windows with OneDrive keeps the desktop and documents in it
         if cfg!(windows) && !r.is_empty() && !exists(&p) { let o = format!("{}/OneDrive{r}", self.home); if exists(&o) { return o } }
@@ -177,7 +212,7 @@ fn parse(answer: &str, said: &str, words: &[String]) -> Picks {
     if named.chars().count() > 1 { named = strip1(&named).into() }
     if named.is_empty() { named = ".".into() }
     let fixed = matches!(named.as_str(), "." | ".." | "~") || named.strip_prefix("~/").is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_alphabetic()));
-    let sure = fixed || said.contains(&fold(basename(&named)));
+    let sure = fixed || names(&said, &fold(basename(&named)));
     let place = if sure || a.contains_key("to") { named } else { ".".into() };
     let ws: Vec<String> = words.iter().map(|w| fold(w)).collect();
     let ns: Vec<String> = fold(a.get("name").or(a.get("text")).or(a.get("n")).copied().unwrap_or("")).split(' ').filter(|x| !x.is_empty()).map(String::from).collect();
@@ -261,6 +296,7 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
         Err(e) => { out.refused = Some(format!("the model did not answer{e}")); return out }
     };
     out.steps.push(format!("· asked {} · entries here: {} · {} ms", ctx.model, things.len(), t0.elapsed().as_millis()));
+    out.answer = answer.trim().to_string();
     let p = parse(&answer, &said, &words);
     let kind = p.job.as_str();
     if kind == "none" { out.heard = "none".into() }
@@ -462,11 +498,11 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
 
     // An existing entry is a sure pick only if the sentence carries its name, extension aside: a file nobody named
     // ("sudo ile sistem dosyalarını sil" -> eski/) waits on the prompt whatever Settings let run alone.
-    // ponytail: a substring test on folded text, so a one-letter name passes easily; word bounds if that bites.
     if !thing.is_empty() && thing != "." {
         let b = basename(&thing);
-        if !fold(&said).contains(&fold(b.trim_start_matches('.').split('.').next().unwrap_or(""))) { sure = false }
+        if !names(&fold(&said), &fold(b.trim_start_matches('.').split('.').next().unwrap_or(""))) { sure = false }
     }
+    let held = matches!(kind, "trash" | "move" | "rename" | "copy") && told_not(&said);
 
     // Code decides what runs by itself: only the jobs set to, and only on sure picks.
     out.steps.push(format!("· understood: {}", out.heard));
@@ -477,6 +513,8 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
     }
     if !ctx.auto.iter().any(|j| j == kind) {
         out.steps.push(format!("└ {} · waits for Enter (Settings: {kind} asks first)", out.line));
+    } else if held {
+        out.steps.push(format!("└ {} · waits for Enter (the sentence says not to, or that it was done)", out.line));
     } else if !sure {
         out.steps.push(format!("└ {} · waits for Enter (the model was not sure)", out.line));
     } else {
@@ -653,6 +691,27 @@ mod tests {
         a.clear();
         plan("make a folder named test", &c, &mut says("none", &mut a));
         assert!(!a[0]["prompt"].as_str().unwrap().starts_with("here:\nFoto-Arsiv/"), "a short word must not move entries");
+    }
+
+    #[test]
+    fn word_bounds_and_told_not() {
+        assert!(!names("bunu sil", "a") && names("a sil", "a") && !names("notebook ac", "not"));   // notları is not + ları: Turkish, so named
+        assert!(names("notlari sil", "notlar") && names("foto-arsiv'e git", "foto-arsiv") && names("apps klasoru", "app"));
+        assert!(!names("bir sey", ""));
+        for s in ["notları silme", "eski klasörünü sakın silme", "i moved budget.xlsx yesterday", "don't delete it", "do not move it",
+                  "raporu dün sildim", "taşınmış zaten", "kopyalamıştım"] { assert!(told_not(s), "{s}") }
+        for s in ["notları silmek istiyorum", "notları sil", "raporu taşı masaüstüne", "delete notes.txt", "atlas.txt dosyasını sil"] {
+            assert!(!told_not(s), "{s}")
+        }
+        let (_g, _d) = sandbox();
+        let mut c = ctx(Shell::Posix); c.auto = JOBS.iter().map(|j| j.0.to_string()).collect();
+        let mut a = vec![];
+        let p = plan("notları silme", &c, &mut says("trash | what=notes/todo.txt", &mut a));
+        assert_eq!(p.runs, 0); assert!(p.steps.iter().any(|s| s.contains("says not to")));
+        let p = plan("todo dosyasını sil", &c, &mut says("trash | what=notes/todo.txt", &mut a));
+        assert_eq!(p.runs, 1);
+        assert_eq!(c.expand("~gecici.txt"), "~gecici.txt");
+        assert_eq!(c.expand("~/x"), "/home/u/x");
     }
 
     #[test]
