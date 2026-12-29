@@ -80,8 +80,6 @@ It needs [Ollama](https://ollama.com/download) and the model, 444 MB:
 ollama pull hamitarsln/agent-terminal:0.8b
 ```
 
-Until the first release is out, use the last line of this section, from source.
-
 macOS and Linux:
 
 ```sh
@@ -110,7 +108,7 @@ From source, with [Rust](https://rustup.rs): `cargo install --git https://github
 
 A window with the terminal already loaded, for macOS, Linux and Windows. It starts Ollama when it opens if nothing serves it, and stops it when it closes. Settings (Cmd-, or Ctrl-,) change the word, the model, which jobs run alone and the look, and download models.
 
-Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): the `.dmg` for macOS, the `.deb` or `.AppImage` for Linux, the `-setup.exe` for Windows. It is not signed by Apple or Microsoft yet:
+Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): the `.dmg` for macOS, Apple silicon or Intel. The Linux and Windows app files come with the first release built by CI; until then, build it from source as below. It is not signed by Apple or Microsoft yet:
 
 - macOS: after copying it to Applications, `xattr -dr com.apple.quarantine "/Applications/Agent Terminal.app"`, or System Settings → Privacy & Security → Open Anyway.
 - Windows: More info → Run anyway.
