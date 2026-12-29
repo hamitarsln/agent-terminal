@@ -3,7 +3,7 @@
 # Runs in a new empty folder that is also the home folder, so no settings of this machine count.
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); sh=${2:-bash}
 h=$(cd "$(mktemp -d)" && pwd -P); mkdir "$h/projects" "$h/notes"
-printf '%s\n' "PS1='[\\W]\\$ '; HISTFILE=" "eval \"\$('$bin' init bash)\"" > "$h/.rc"
+printf '%s\n' "PS1='[\\W]$ '; HISTFILE=" "eval \"\$('$bin' init bash)\"" > "$h/.rc"
 T=(tmux -L "at-glue-$$")
 fail() { echo "FAIL: $*" >&2; "${T[@]}" capture-pane -p -t 0 >&2; "${T[@]}" kill-server; exit 1; }
 keys() { "${T[@]}" send-keys -t 0 "$@"; sleep 1; }

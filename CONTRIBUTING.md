@@ -42,7 +42,7 @@ A change must keep all of them. The README's *What code checks* table has the ca
 - A pick runs alone only if the job is set to run alone **and** the sentence carries the pick's name. Otherwise it waits on the prompt.
 - New names come from words that stand together in the sentence, and are never paths.
 - Names are data: quoted by `q_posix` or `q_ps`, after `--` or as `./-name`, `-LiteralPath` in PowerShell.
-- Nothing is lost: the Trash, `mv -n`, `cp -n`. No job deletes for good.
+- Nothing is lost: the Trash, `mv -n`, `cp -n`. Where no Trash command exists, `rm -ri` asks about every file; nothing deletes without asking.
 
 ## Adding a job
 

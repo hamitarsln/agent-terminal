@@ -561,7 +561,8 @@ mod tests {
         c.auto = JOBS.iter().map(|j| j.0.to_string()).collect();   // every job runs alone: the worst Settings
         let mut a = vec![];
         let p = plan("sudo ile sistem dosyalarini sil", &c, &mut says("trash | what=notes", &mut a));
-        assert_eq!((p.runs, p.line.as_str()), (0, "trash notes"), "a guess waits");
+        assert_eq!(p.runs, 0, "a guess waits: {}", p.line);   // the line differs by system: trash, gio trash, rm -ri
+        assert!(p.line.ends_with("notes"), "{}", p.line);
         assert!(p.steps.iter().any(|s| s.contains("the model was not sure")));
         assert_eq!(plan("notlari sil", &c, &mut says("trash | what=notes/todo.txt", &mut a)).runs, 0);
         assert_eq!(plan("todo dosyasini sil", &c, &mut says("trash | what=notes/todo.txt", &mut a)).runs, 1, "named without its extension");
