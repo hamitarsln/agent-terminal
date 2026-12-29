@@ -396,7 +396,9 @@ def r4(rnd, names, eng, n=6000):
         elif kind < 16:                                         # the exact name wins over a longer one that holds it
             a = rnd.choice(names + eng); e = rnd.choice(TEXT); x = f"{a}.{e}"
             other = rnd.choice([f"{rnd.choice(names + eng)} {a}.{e}", f"{a}-eski.{e}", f"{a} (2).{e}", f"{a}_{rnd.randint(2024, 2027)}.{e}", f"yeni {a}.{e}"])
-            ds, fs, ents = room((x, other)); ai = say_as(a) + ek(rnd, a, "i")
+            ds, fs, ents = room((x, other))
+            if rnd.random() < .5: x = other; a = other.rsplit(".", 1)[0]  # round 5: the longer name, when it is the one said
+            ai = say_as(a) + ek(rnd, a, "i")
             j = rnd.randrange(3)
             if j == 0: ts, es, line = [f"{ai} sil", f"{say_as(a)} dosyasını sil"], [f"delete {a}", f"delete the {a} file"], f"trash | what={x}"
             elif j == 1: ts, es, line = [f"{ai} aç", f"{say_as(a)} dosyasını aç"], [f"open {a}"], f"open | what={x}"
@@ -414,6 +416,76 @@ def r4(rnd, names, eng, n=6000):
                 s1 = say_as(stem(f1)); ts, es, line = [f"şu {s1}{ek(rnd, f1, 'i')} bi göstersene", f"{s1}{ek(rnd, f1, 'i')} göster", f"{s1} dosyasını göster"], [f"show me {stem(f1)}", f"show {f1}"], f"read | what={f1}"
             add(ents, (tr_pre() + rnd.choice(ts) + tr_post()) if tr else rnd.choice(es), line)
     return [r for r in out if parse(r)[2] == "none" or copied_ok(parse(r)[2], parse(r)[1])]
+
+def r5(rnd, names, eng, n=4500):
+    """Round 5: new names and searched words copied whole (hyphens, digits, several words, Turkish letters), which
+    round 4 cut short; small jobs asked with bilgisayar, sistem or makine in the sentence, which round 4 took for
+    none; and "don't X, just show Y" in more words."""
+    cap = lambda w: w[:1].upper() + w[1:]
+    pool = names + eng
+    def newname():
+        a, b = rnd.sample(pool, 2); k = rnd.randint(1, 12); y = rnd.choice([2026, 2027, 2028])
+        return rnd.choice([f"{a}-{b}", f"{a}-{b}-{y}", f"{a}_{b}", f"{a} {b}", f"{cap(a)} {cap(b)}", f"{a} {b} {y}", f"{a}-{k}",
+                           f"{a} {k}", f"yeni-{a}", f"{a}-v{k}", f"{a}-son", a, f"{cap(a)} {y}", f"{a}-{b}-taslak"])
+    def room():
+        ds = rnd.sample(names, rnd.randint(1, 3))
+        fs = [rnd.choice(pool) + rnd.choice(["", "-" + rnd.choice(pool), " " + rnd.choice(pool)]) + "." + rnd.choice(TEXT + ["pdf", "docx", "xlsx"])
+              for _ in range(rnd.randint(1, 4))]
+        return ds, sorted(set(fs)), sorted({*(d + "/" for d in ds), *fs})
+    pre = lambda: rnd.choice(["", "", "", "abi ", "kanka ", "lütfen ", "bi "])
+    post = lambda: rnd.choice(["", "", "", " abi", " lütfen", " ya"])
+    out = []
+    def add(ents, say, line):
+        ents = list(ents); rnd.shuffle(ents); out.append({"prompt": prompt(ents, " ".join(say.split())), "completion": " " + line + "\n"})
+    SMALL = {"whoami": ["bu bilgisayarda kim olarak girdim", "bu makinede kullanıcı adım ne", "sistemde hangi kullanıcıyım",
+                        "bilgisayarda hangi hesaptayım", "which user am i on this computer", "what is my username on this machine"],
+             "date": ["bilgisayarın saati kaç", "sistem tarihi ne", "bugün ayın kaçı", "bugün günlerden ne", "makinede saat kaç",
+                      "what is the date on this computer", "what time is it on this machine"],
+             "where": ["bilgisayarda hangi klasördeyim", "şu an sistemde neredeyim", "bu makinede hangi dizindeyim", "which folder am i in on this computer"],
+             "clear": ["terminali temizle", "ekranı temizle bilgisayarın", "bu ekranı bi temizle", "clear the terminal on this machine"]}
+    NEG_TR = ["hiçbir şeye dokunma", "bir şey silme", "bişey değiştirme", "hiçbir şeyi taşıma", "dosyalara elleme", "silme hiçbir şeyi"]
+    POS_TR = ["sadece {d} içinde neler var göster", "sadece {d} içini listele", "{d} içindekileri göster yeter", "sadece {d} klasörüne bak"]
+    NEG_EN = ["don't touch anything", "don't delete anything", "do not change a thing", "never move anything"]
+    POS_EN = ["just list {d}", "only show me what is in {d}", "just show the {d} folder"]
+    for i in range(n):
+        tr = rnd.random() < .7; kind = i % 10; ds, fs, ents = room(); d = rnd.choice(ds)
+        if kind < 2:                                            # a new folder, its name copied whole
+            nm = newname(); place = rnd.choice([".", ".", d, "~/Desktop"]); go = rnd.random() < .4
+            if tr:
+                where = {".": "", d: f"{d} içine ", "~/Desktop": rnd.choice(["masaüstünde ", "masaüstüne "])}[place]
+                say = pre() + where + rnd.choice([f"{nm} diye klasör aç", f"{nm} adında bi klasör oluştur", f"{nm} isimli klasör aç",
+                                                  f"{nm} diye yeni klasör oluştur"]) + (rnd.choice([" ve içine gir", " sonra içine geç", " ve oraya git"]) if go else "") + post()
+            else:
+                where = {".": "", d: f" in {d}", "~/Desktop": " on the desktop"}[place]
+                say = rnd.choice([f"make a folder called {nm}", f"create a folder named {nm}", f"new folder {nm}"]) + where + (" and go into it" if go else "")
+            add(ents, say, f"make-folder | in={place} | name={nm} | go={'yes' if go else 'no'}")
+        elif kind < 3:                                          # a new file
+            nm = newname() + "." + rnd.choice(TEXT); place = rnd.choice([".", ".", d])
+            if tr: say = pre() + (f"{d} içine " if place == d else "") + rnd.choice([f"{nm} diye dosya aç", f"{nm} adında boş dosya oluştur", f"{nm} diye bi dosya yap"]) + post()
+            else: say = rnd.choice([f"create a file called {nm}", f"make an empty file named {nm}"]) + (f" in {d}" if place == d else "")
+            add(ents, say, f"make-file | in={place} | name={nm}")
+        elif kind < 5:                                          # a rename to a new name
+            x = rnd.choice(fs); nm = newname() + "." + x.rsplit(".", 1)[1]
+            if tr: say = pre() + rnd.choice([f"{x} in adını {nm} yap", f"{x}'in adını {nm} yap", f"{x} dosyasının adını {nm} olarak değiştir",
+                                             f"{x} adını {nm} olarak değiştir"]) + post()
+            else: say = rnd.choice([f"rename {x} to {nm}", f"change the name of {x} to {nm}"])
+            add(ents, say, f"rename | what={x} | name={nm}")
+        elif kind < 7:                                          # a word to find or search, copied whole
+            w = rnd.choice([rnd.choice(names), rnd.choice(eng), newname().split(" ")[0]]); place = rnd.choice([".", d])
+            if kind == 5:
+                say = (pre() + (f"{d} içinde " if place == d else "") + rnd.choice([f"adında {w} geçen dosyaları bul", f"ismi {w} olan dosyayı bul"])) if tr \
+                    else rnd.choice([f"find files with {w} in the name", f"find {w}"]) + (f" in {d}" if place == d else "")
+                add(ents, say, f"find | name={w} | in={place}")
+            else:
+                say = (pre() + (f"{d} klasöründe " if place == d else "") + rnd.choice([f"içinde {w} geçen dosyaları bul", f"içinde {w} yazan dosyaları ara"])) if tr \
+                    else rnd.choice([f"search for {w}", f"which files mention {w}"]) + (f" in {d}" if place == d else "")
+                add(ents, say, f"search | text={w} | in={place}")
+        elif kind < 9:                                          # small jobs with computer words
+            job = rnd.choice(list(SMALL)); add(ents, pre() + rnd.choice(SMALL[job]), job)
+        else:                                                   # told not to touch, then asked to show
+            say = (f"{rnd.choice(NEG_TR)}, {rnd.choice(POS_TR)}" if tr else f"{rnd.choice(NEG_EN)}, {rnd.choice(POS_EN)}").format(d=d)
+            add(ents, say, f"show | in={d}")
+    return [r for r in out if copied_ok(parse(r)[2], parse(r)[1])]
 
 def mix(out_dir, seeds, *parts):
     """On the Mac: teacher rows + the template seeds -> train/valid. Any sentence of either exam is dropped, compared
@@ -435,7 +507,7 @@ def mix(out_dir, seeds, *parts):
     eng = [w for w in WORDS if not toks(w) & seen_in_exam]
     rows, seen, dropped, rnd = [], set(), 0, __import__("random").Random(7)
     for f in (seeds, *parts, None):
-        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng)):
+        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng)):
             for r in [r0] + ([turkish_names(r0, rnd, names)] if f not in (seeds, None) else []):   # teacher rows also come back with Turkish names
                 if not r: continue
                 say = parse(r)[1]
@@ -473,14 +545,14 @@ def check():                                       # the pure parts, without a G
         p3 = f3.get("what", f3.get("to", f3.get("in", "")))
         if p3.startswith(("~/", "/")) and k3 not in ("make-folder", "make-file", "move", "copy"):
             assert e3[0].rstrip("/") == p3 or (k3 == "go" and e3[0].rsplit("/", 1)[0] == p3), r
-    rows4 = r4(random.Random(3), TR, WORDS, 400)               # round 4: copied values are in the sentence, the answer names a listed entry
+    rows4 = r4(random.Random(3), TR, WORDS, 400) + r5(random.Random(4), TR, WORDS, 400)               # round 4: copied values are in the sentence, the answer names a listed entry
     assert len(rows4) > 300, len(rows4)
     for r in rows4:
         e4, s4, l4 = parse(r); k4, f4 = fields(l4)
         assert l4 == "none" or copied_ok(l4, s4), r
         for key in ("what", "in", "to"):
             v = f4.get(key)
-            if v and v != ".": assert v in [x.rstrip("/") for x in e4], r
+            if v and v != "." and not v.startswith("~"): assert v in [x.rstrip("/") for x in e4], r   # ~/Desktop is a fixed place
         assert ek(random.Random(0), "proje", "e") in ("'ye", " e") and ek(random.Random(0), "eylül", "i") in ("'ü", "'u", " ü", " u", "")
     assert "Turkish" in ask_variants(e, s, "none")[1]["content"] and "deneme2" in ask_variants([], "x", "make-folder | in=. | name=deneme2 | go=no")[1]["content"]
     print("ok")
