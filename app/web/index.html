@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden; }
+  #t { position: absolute; inset: 6px 14px 10px 18px; }
+  .xterm-viewport { scrollbar-width: none; }
+  .xterm-viewport::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+<div id="t"></div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script>
+// The look from ~/.config/agent-terminal/config, checked by the app. The settings window sends a new one with applyLook.
+const look = (C) => {
+  const bg = C.background || '#0b0b0b', fg = C.foreground || '#e8e8e3', ac = C.accent || '#e3242b'
+  document.documentElement.style.background = document.body.style.background = bg
+  return {
+    fontFamily: C.fontFamily || 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: C.fontSize || 14, lineHeight: C.lineHeight || 1.3,
+    theme: {
+      background: bg, foreground: fg, cursor: ac, cursorAccent: bg, selectionBackground: ac + '55',
+      black: bg, red: ac, green: '#8fbf7f', yellow: '#e0c36a', blue: '#7fa7d9', magenta: '#c792ea', cyan: '#7fc8c8', white: '#e8e8e3',
+      brightBlack: '#77776f', brightRed: '#f4474d', brightGreen: '#a8d897', brightYellow: '#f0d68a', brightBlue: '#9cc0ee', brightMagenta: '#dcb0f5', brightCyan: '#9ee0e0', brightWhite: '#ffffff',
+    },
+  }
+}
+const term = new Terminal({ ...look(window.CONFIG || {}), cursorBlink: true, macOptionIsMeta: true, scrollback: 5000 })
+const fit = new FitAddon.FitAddon()
+term.loadAddon(fit)
+term.open(document.getElementById('t'))
+fit.fit()
+const send = (m) => webkit.messageHandlers.pty.postMessage(m)
+term.onData((d) => send({ t: 'in', d }))
+term.onResize(({ cols, rows }) => send({ t: 'size', cols, rows }))
+addEventListener('resize', () => fit.fit())
+window.applyLook = (C) => { Object.assign(term.options, look(C)); fit.fit() }
+// The app sends what the shell prints as base64; xterm joins split UTF-8 itself.
+window.out = (b) => term.write(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)))
+// For the self-test: the screen as text.
+window.dump = () => { const b = term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) s += b.getLine(i).translateToString(true) + '\n'; return s.trimEnd() }
+send({ t: 'ready', cols: term.cols, rows: term.rows })
+term.focus()
+</script>
+</body>
+</html>

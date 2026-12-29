@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<style>
+  :root {
+    --bg: #0b0b0b; --surface: #141413; --raised: #1c1c1a; --line: rgba(232, 232, 227, .08);
+    --text: #e8e8e3; --soft: #a5a59d; --muted: #7a7a72; --danger: #f4474d; --accent: #e3242b;
+    --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--ui); -webkit-font-smoothing: antialiased; }
+  body { padding: 40px 24px 88px; }        /* top: the window's transparent title bar */
+  h2 { font-size: 13px; font-weight: 600; margin: 32px 0 12px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* The preview: the one place with the terminal's own colours and type. */
+  #preview { border-radius: 12px; padding: 16px 20px; transition: background-color .2s, color .2s; }
+  #preview p { margin: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  #preview .dim { opacity: .5; }
+  #cursor { display: inline-block; width: .6em; height: 1.15em; vertical-align: text-bottom; margin-left: 1px; }
+
+  .rows { background: var(--surface); border-radius: 12px; padding: 4px 16px; }
+  .row { display: grid; grid-template-columns: 136px 1fr; align-items: center; gap: 16px; min-height: 48px; padding: 8px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > label, .row > span { color: var(--soft); }
+  .row.top { align-items: start; }
+  .row.top > span { padding-top: 6px; }
+
+  input[type=text], select {
+    font: 13px var(--ui); color: var(--text); background: var(--raised); border: 1px solid var(--line);
+    border-radius: 8px; height: 32px; padding: 0 10px; width: 100%; transition: border-color .15s;
+  }
+  input[type=text]:hover, select:hover { border-color: rgba(232, 232, 227, .16); }
+  input.mono { font-family: var(--mono); font-size: 12px; }
+  input[aria-invalid=true] { border-color: var(--danger); }
+  .err { color: var(--danger); font-size: 12px; margin-top: 6px; }
+  .err:empty { display: none; }
+
+  /* Models: one row each, the chosen one marked by the accent ring. */
+  .models { display: grid; gap: 4px; }
+  .model { display: grid; grid-template-columns: 16px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; cursor: pointer; transition: background-color .15s; }
+  .model:hover { background: var(--raised); }
+  .model input { appearance: none; margin: 0; width: 16px; height: 16px; border-radius: 8px; border: 1.5px solid var(--muted); }
+  .model input:checked { border: 5px solid var(--accent); }
+  .model b { font: 500 12px var(--mono); }
+  .model small { display: block; color: var(--muted); font-size: 12px; }
+  .model .size { color: var(--muted); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+  .model.off { cursor: default; }
+  .model.off:hover { background: none; }
+  .model.off input { opacity: .35; }
+  .model .end { display: flex; align-items: center; gap: 10px; }
+  .model small.bad { color: var(--danger); }
+  .get { font: 500 12px var(--ui); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; height: 26px; padding: 0 10px; cursor: pointer; transition: border-color .15s, background-color .15s; }
+  .get:hover { border-color: rgba(232, 232, 227, .2); }
+  .get:active { transform: scale(.97); }
+  /* The download: a thin bar that fills, with how much has come. */
+  .model progress { appearance: none; display: block; width: 100%; height: 4px; margin: 6px 0 2px; border: 0; border-radius: 2px; background: var(--raised); overflow: hidden; }
+  .model progress::-webkit-progress-bar { background: var(--raised); border-radius: 2px; }
+  .model progress::-webkit-progress-value { background: var(--accent); border-radius: 2px; transition: width .2s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .model progress::-webkit-progress-value { transition: none; } }
+
+  /* Permissions: one row per job, a three-way choice. */
+  .row.perm { min-height: 40px; padding: 6px 0; grid-template-columns: 1fr auto; }
+  .row.perm > span { color: var(--text); }
+  .row.perm small { display: block; color: var(--muted); font-size: 12px; }
+  .seg { display: inline-grid; grid-template-columns: repeat(3, auto); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .seg label { position: relative; padding: 3px 12px; border-radius: 6px; color: var(--soft); font-size: 12px; cursor: pointer; transition: background-color .15s, color .15s; }
+  .seg label:hover { color: var(--text); }
+  .seg input { appearance: none; position: absolute; inset: 0; margin: 0; border-radius: 6px; cursor: pointer; }
+  .seg label:has(input:checked) { background: var(--bg); color: var(--text); }
+  .row.perm .careful { color: var(--accent); }
+  .row.perm small[hidden] { display: none; }
+  .seg input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* Switch */
+  .switch { appearance: none; margin: 0; width: 36px; height: 20px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background-color .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--soft); transition: transform .15s, background-color .15s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(16px); background: #fff; }
+  .inline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+  /* Themes and colours */
+  .themes { display: flex; gap: 8px; }
+  .theme { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 6px 6px; background: var(--raised); color: var(--text); font: 12px var(--ui); display: flex; align-items: center; gap: 8px; cursor: pointer; transition: border-color .15s; }
+  .theme:hover { border-color: rgba(232, 232, 227, .2); }
+  .theme i { width: 28px; height: 20px; border-radius: 4px; display: grid; place-items: center; font: 600 10px var(--mono); font-style: normal; }
+  .colors { display: flex; gap: 16px; flex-wrap: wrap; }
+  .color { display: flex; align-items: center; gap: 8px; color: var(--soft); }
+  .color input { appearance: none; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  .color input::-webkit-color-swatch-wrapper { padding: 0; }
+  .color input::-webkit-color-swatch { border: none; border-radius: 5px; }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; background: none; margin: 0; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 8px; margin-top: -6px; background: var(--text); transition: transform .1s; }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.1); }
+  .range { display: grid; grid-template-columns: 1fr 40px; gap: 12px; align-items: center; }
+  .range output { font: 12px var(--mono); color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
+
+
+  footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 24px; background: var(--bg); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 16px; }
+  footer .link { background: none; border: none; color: var(--soft); font: 13px var(--ui); cursor: pointer; padding: 0; }
+  footer .link:hover { color: var(--text); }
+  #status { flex: 1; text-align: right; color: var(--muted); font-size: 12px; }
+  #status.bad { color: var(--danger); }
+  #save { height: 32px; padding: 0 18px; border-radius: 8px; border: none; background: var(--text); color: var(--bg); font: 500 13px var(--ui); cursor: pointer; transition: opacity .15s, transform .1s; }
+  #save:active { transform: scale(.98); }
+  #save:disabled { opacity: .35; cursor: default; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div id="preview" aria-label="Preview">
+  <p class="dim" id="pv-hint"></p>
+  <p>&nbsp;</p>
+  <p><span class="dim">~ </span><span id="pv-line"></span><span id="cursor"></span></p>
+</div>
+
+<h2>Agent</h2>
+<div class="rows">
+  <div class="row top">
+    <label for="prefix" style="padding-top:6px">Prefix</label>
+    <div>
+      <input type="text" id="prefix" class="mono" autocomplete="off" spellcheck="false" aria-describedby="prefix-err">
+      <div class="err" id="prefix-err"></div>
+    </div>
+  </div>
+  <div class="row top">
+    <span id="model-label">Model</span>
+    <div class="models" id="models" role="radiogroup" aria-labelledby="model-label"></div>
+  </div>
+  <div class="row">
+    <label for="start">Start with the app</label>
+    <div class="inline"><span class="hint">Starts Ollama when the app opens, stops it when it closes</span><input type="checkbox" role="switch" class="switch" id="start"></div>
+  </div>
+  <div class="row">
+    <label for="steps">Show steps</label>
+    <div class="inline"><span class="hint">Dim lines after each sentence: what the model understood, the command, and why it runs or waits</span><input type="checkbox" role="switch" class="switch" id="steps"></div>
+  </div>
+</div>
+
+<h2>Permissions</h2>
+<div class="rows" id="perms"></div>
+<p class="hint">Runs alone does it at once. Asks first puts the command on the prompt and waits for Enter. Never does not do the job, and the terminal says so.</p>
+
+<h2>Look</h2>
+<div class="rows">
+  <div class="row">
+    <span>Theme</span>
+    <div class="themes" id="themes"></div>
+  </div>
+  <div class="row">
+    <span>Colours</span>
+    <div class="colors">
+      <label class="color"><input type="color" id="background"> Background</label>
+      <label class="color"><input type="color" id="foreground"> Text</label>
+      <label class="color"><input type="color" id="accent"> Accent</label>
+    </div>
+  </div>
+  <div class="row">
+    <label for="font">Font</label>
+    <select id="font"></select>
+  </div>
+  <div class="row">
+    <label for="size">Size</label>
+    <div class="range"><input type="range" id="size" min="10" max="24" step="1"><output for="size" id="size-v"></output></div>
+  </div>
+  <div class="row">
+    <label for="lh">Line height</label>
+    <div class="range"><input type="range" id="lh" min="1" max="2" step="0.05"><output for="lh" id="lh-v"></output></div>
+  </div>
+</div>
+
+
+<footer>
+  <button class="link" id="edit" type="button">Edit as text</button>
+  <span id="status" role="status"></span>
+  <button id="save" type="button" disabled>Save</button>
+</footer>
+
+<script>
+const S = window.SETTINGS || { values: {}, models: [], fonts: [] }
+const $ = (id) => document.getElementById(id)
+const post = (m) => webkit.messageHandlers.settings.postMessage(m)
+const NOTES = { 'agent-terminal:0.8b': 'Trained for this terminal · Turkish and English · 444 MB · 81 of 84, 56 of 60 and 24 of 24 right', 'qwen2.5:0.5b': 'Smallest · quick to download', 'qwen2.5:1.5b': 'Turkish and English',
+  'qwen2.5:3b': 'Turkish and English · larger', 'qwen3.5:4b': 'Large · slower · 48 of 60 right in Turkish' }
+// Models offered for download, with their download size from the Ollama registry (read 2026-12-27).
+const OFFERED = [['qwen2.5:0.5b', 397e6], ['qwen2.5:1.5b', 986e6], ['qwen2.5:3b', 1929e6], ['qwen3.5:4b', 3324e6]]
+const THEMES = [
+  { name: 'Night', background: '#0b0b0b', foreground: '#e8e8e3', accent: '#e3242b' },
+  { name: 'Paper', background: '#f5f4ef', foreground: '#1c1c1a', accent: '#c8312b' },
+  { name: 'Slate', background: '#11151a', foreground: '#d6dde4', accent: '#e5a13a' },
+]
+const hex = (v, d) => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v.toLowerCase() : d
+const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB'
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+// The jobs, in the terminal's order (agent-terminal.zsh, _at_order), and what runs alone when the file says nothing.
+const JOBS = [['make-folder', 'Make a folder'], ['make-file', 'Make an empty file'], ['go', 'Go to a folder'], ['show', 'List a folder'],
+  ['open', 'Open in its app or in Finder'], ['trash', 'Move to the Trash', 'Changes what exists'], ['rename', 'Rename', 'Changes what exists'],
+  ['move', 'Move into a folder', 'Changes what exists'], ['copy', 'Copy into a folder'], ['clear', 'Clear the screen'], ['where', 'Say where you are'],
+  ['whoami', 'Say who you are'], ['date', 'Say the date and time'], ['back', 'Go back to the folder before'], ['read', 'Show what is in a file'],
+  ['head', 'Show the first lines'], ['tail', 'Show the last lines'], ['search', 'Search for words in files'], ['find', 'Find by name'],
+  ['zip', 'Pack into a .tar.gz'], ['unzip', 'Unpack an archive', 'Writes files here'], ['edit', 'Edit in nano', 'Changes what exists']]
+const ALONE = 'make-folder make-file go show clear where whoami date back read head tail search find zip'
+const words = (s) => new Set((s || '').split(/\s+/).filter(Boolean))
+
+// The form starts from the file as the app read it.
+const v = S.values
+$('prefix').value = v.prefix || 'abi'
+$('start').checked = v['start-model'] !== 'false'
+$('steps').checked = v['show-steps'] === 'true'
+{
+  const alone = words(v['runs-alone'] ?? ALONE), never = words(v.never)
+  $('perms').innerHTML = JOBS.map(([j, say, warn]) => {
+    const now = never.has(j) ? 'never' : alone.has(j) ? 'alone' : 'ask'
+    return `<div class="row perm"><span>${esc(say)}${warn ? `<small>${esc(warn)}</small><small class="careful" hidden>Runs without asking</small>` : ''}</span>
+      <div class="seg" role="radiogroup" aria-label="${esc(say)}">${[['alone', 'Runs alone'], ['ask', 'Asks first'], ['never', 'Never']].map(([k, t]) =>
+        `<label class="${k}"><input type="radio" name="perm-${j}" value="${k}" ${k === now ? 'checked' : ''}>${t}</label>`).join('')}</div></div>`
+  }).join('')
+}
+for (const k of ['background', 'foreground', 'accent']) $(k).value = hex(v[k], { background: '#0b0b0b', foreground: '#e8e8e3', accent: '#e3242b' }[k])
+$('size').value = v['font-size'] || 14
+$('lh').value = v['line-height'] || 1.3
+
+// Models: the ones on this Mac to choose from, then the ones offered, each with Install and, while it comes, a bar.
+const current = v.model || 'qwen2.5:1.5b'
+let installed = S.models, chosen = current
+const pulls = {}                                   // name -> { layers: {digest: [completed, total]}, status, error }
+for (const n of S.pulling || []) pulls[n] = { layers: {}, status: 'pulling' }
+function models() {
+  const have = new Set(installed.map((m) => m.name))
+  const rows = [...installed, ...OFFERED.filter(([n]) => !have.has(n)).map(([name, size]) => ({ name, size, missing: true }))]
+  if (!rows.some((m) => m.name === chosen)) rows.push({ name: chosen, size: 0, missing: true })
+  $('models').innerHTML = rows.map((m) => {
+    const p = pulls[m.name], on = p && !p.error && !p.note, stopped = p?.error === 'Stopped'
+    if (!m.missing) return `
+      <label class="model"><input type="radio" name="model" value="${esc(m.name)}" ${m.name === chosen ? 'checked' : ''}>
+        <span><b>${esc(m.name)}</b><small>${esc(p?.note || NOTES[m.name] || '')}</small></span>
+        <span class="size">${m.size ? mb(m.size) : ''}</span></label>`
+    return `
+      <div class="model off" data-name="${esc(m.name)}"><input type="radio" name="model" value="${esc(m.name)}" disabled ${m.name === chosen ? 'checked' : ''} aria-label="${esc(m.name)}, not installed">
+        <span><b>${esc(m.name)}</b>${on ? '<progress max="1"></progress>' : ''}<small class="${p?.error && !stopped ? 'bad' : ''}">${esc(stopped ? 'Stopped · it goes on from here' : p?.error || p?.note || (on ? 'Starting' : NOTES[m.name] || 'Not installed'))}</small></span>
+        <span class="end"><span class="size">${m.size ? mb(m.size) : ''}</span>
+          <button class="get" type="button" data-pull="${esc(m.name)}">${on ? 'Stop' : stopped ? 'Resume' : p?.error ? 'Try again' : 'Install'}</button></span></div>`
+  }).join('')
+  for (const n in pulls) if (!pulls[n].error && !pulls[n].note) draw(n)
+}
+// One progress line from Ollama, or the end of a download.
+function draw(name) {
+  const row = document.querySelector(`.model.off[data-name="${CSS.escape(name)}"]`), p = pulls[name]
+  if (!row || !p) return
+  const ls = Object.values(p.layers), done = ls.reduce((a, l) => a + l[0], 0), total = ls.reduce((a, l) => a + l[1], 0)
+  const bar = row.querySelector('progress'), say = row.querySelector('small')
+  if (total && p.status.startsWith('pulling')) { bar.value = done / total; say.textContent = `${mb(done)} of ${mb(total)} · ${Math.floor(done / total * 100)}%` }
+  else if (/verifying|writing/.test(p.status)) { bar.value = 1; say.textContent = 'Checking' }
+}
+window.pulling = (o) => {
+  if (o.end) {
+    if (o.ok) { installed = o.models; pulls[o.name] = { note: 'Installed · Save to use it' }; chosen = o.name }
+    else pulls[o.name] = { error: o.error }
+    models(); changed(); return
+  }
+  const p = pulls[o.name] ??= { layers: {} }
+  p.status = o.status || ''
+  if (o.digest && o.total) p.layers[o.digest] = [o.completed || 0, o.total]
+  if (!document.querySelector(`.model.off[data-name="${CSS.escape(o.name)}"] progress`)) models()
+  draw(o.name)
+}
+$('models').onclick = (e) => {
+  const b = e.target.closest('[data-pull]'); if (!b) return
+  const n = b.dataset.pull, p = pulls[n]
+  if (p && !p.error && !p.note) return post({ t: 'stop', name: n })
+  pulls[n] = { layers: {}, status: '' }; models(); post({ t: 'pull', name: n })
+}
+$('models').addEventListener('change', (e) => { if (e.target.name === 'model') chosen = e.target.value })
+models()
+
+const fonts = [...new Set([v['font-family'] || 'SF Mono', 'SF Mono', ...S.fonts])]
+$('font').innerHTML = fonts.map((f) => `<option ${f === (v['font-family'] || 'SF Mono') ? 'selected' : ''}>${esc(f)}</option>`).join('')
+
+$('themes').innerHTML = THEMES.map((t, i) => `<button class="theme" type="button" data-i="${i}"><i style="background:${t.background};color:${t.foreground};box-shadow:inset 0 -3px ${t.accent}">Aa</i>${t.name}</button>`).join('')
+$('themes').onclick = (e) => {
+  const b = e.target.closest('.theme'); if (!b) return
+  const t = THEMES[b.dataset.i]
+  for (const k of ['background', 'foreground', 'accent']) $(k).value = t[k]
+  changed()
+}
+
+
+// Read the form, check it, show it.
+// A job that changes what exists, set to run alone, says so under its name.
+function careful() { for (const r of document.querySelectorAll('.row.perm')) { const c = r.querySelector('.careful'); if (c) c.hidden = r.querySelector('input:checked')?.value !== 'alone' } }
+document.addEventListener('change', careful)
+const perm = (k) => JOBS.map(([j]) => j).filter((j) => document.querySelector(`[name="perm-${j}"]:checked`)?.value === k).join(' ')
+function read() {
+  return {
+    v: {
+      prefix: $('prefix').value.trim(), model: document.querySelector('[name=model]:checked')?.value || current,
+      'start-model': String($('start').checked), 'show-steps': String($('steps').checked),
+      'runs-alone': perm('alone'), never: perm('never'), 'font-family': $('font').value,
+      'font-size': String($('size').value), 'line-height': String(Number($('lh').value)),
+      background: $('background').value, foreground: $('foreground').value, accent: $('accent').value,
+    },
+  }
+}
+function check(f) {
+  let ok = true
+  const bad = (el, msg, box) => { el.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (box) box.textContent = msg; if (msg) ok = false }
+  const p = f.v.prefix
+  bad($('prefix'), !p ? 'One word is needed' : /\s/.test(p) ? 'One word, without spaces' : '', $('prefix-err'))
+  return ok
+}
+let clean = JSON.stringify(read())   // the form as last saved
+function changed() {
+  const f = read(), ok = check(f)
+  $('size-v').textContent = f.v['font-size']
+  $('lh-v').textContent = Number(f.v['line-height']).toFixed(2)
+  const pv = $('preview'), word = f.v.prefix || 'abi'
+  pv.style.background = f.v.background; pv.style.color = f.v.foreground
+  pv.style.fontFamily = `"${f.v['font-family']}", ui-monospace, Menlo, monospace`
+  pv.style.fontSize = f.v['font-size'] + 'px'; pv.style.lineHeight = f.v['line-height']
+  pv.style.boxShadow = `inset 0 0 0 1px ${f.v.foreground}14`
+  $('cursor').style.background = f.v.accent
+  $('pv-hint').textContent = `${word} + a sentence · ${word} make a folder called photos`
+  $('pv-line').textContent = `${word} make a folder called photos`
+  const dirty = JSON.stringify(f) !== clean
+  $('save').disabled = !ok || !dirty
+  if (dirty) { $('status').textContent = ''; $('status').className = '' }
+  return f
+}
+document.addEventListener('input', changed)
+document.addEventListener('change', changed)
+
+function save() {
+  const f = changed()
+  if ($('save').disabled) return
+  $('save').disabled = true
+  post({ t: 'save', ...f })
+}
+// The app answers with the problems it found in what it wrote; none means it took everything.
+window.saved = (problems) => {
+  if (!problems.length) clean = JSON.stringify(read())
+  changed()
+  $('status').textContent = problems.length ? 'Not understood: ' + problems.join(', ') : 'Saved · the look now, the rest at your next prompt'
+  $('status').className = problems.length ? 'bad' : ''
+}
+$('save').onclick = save
+$('edit').onclick = () => post({ t: 'edit' })
+addEventListener('keydown', (e) => {
+  if (e.metaKey && e.key === 's') { e.preventDefault(); save() }
+  if (e.key === 'Escape') post({ t: 'close' })
+  if (e.key === 'Enter' && e.target.matches('input[type=text]')) save()
+})
+changed(); careful()
+</script>
+</body>
+</html>

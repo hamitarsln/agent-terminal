@@ -1,0 +1,84 @@
+{"say": "make a new folder named holiday pics", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "make-folder | in=. | name=holiday pics | go=no"}
+{"say": "can you create a directory called backups inside docs", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "make-folder | in=docs | name=backups | go=no"}
+{"say": "new folder: scratch", "entries": [], "want": "make-folder | in=. | name=scratch | go=no"}
+{"say": "set up a folder for receipts and take me there", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "make-folder | in=. | name=receipts | go=yes"}
+{"say": "i need an empty folder called 2024 taxes", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "make-folder | in=. | name=2024 taxes | go=no"}
+{"say": "create folder components under src and cd into it", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "make-folder | in=src | name=components | go=yes"}
+{"say": "create an empty file called ideas.md", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "make-file | in=. | name=ideas.md"}
+{"say": "add a blank file named index.html to src", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "make-file | in=src | name=index.html"}
+{"say": "touch a new file called log.txt", "entries": [], "want": "make-file | in=. | name=log.txt"}
+{"say": "make me a file named shopping list.txt in docs", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "make-file | in=docs | name=shopping list.txt"}
+{"say": "start a new empty notes file called meeting.md", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "make-file | in=. | name=meeting.md"}
+{"say": "go into photos", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "go | to=photos"}
+{"say": "switch to the tests folder", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "go | to=tests"}
+{"say": "take me back up one level", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "go | to=.."}
+{"say": "go home", "entries": [], "want": "go | to=~"}
+{"say": "jump to my downloads", "entries": [], "want": "go | to=~/Downloads"}
+{"say": "cd invoices", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "go | to=invoices"}
+{"say": "lets work in the src directory", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "go | to=src"}
+{"say": "what's inside docs", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "show | in=docs"}
+{"say": "list everything here", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "show | in=."}
+{"say": "show me the files in music", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "show | in=music"}
+{"say": "what do i have on my desktop", "entries": [], "want": "show | in=~/Desktop"}
+{"say": "anything in old?", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "show | in=old"}
+{"say": "open plan.md", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "open | what=docs/plan.md"}
+{"say": "open the budget spreadsheet", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "open | what=budget.xlsx"}
+{"say": "show photos in finder", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "open | what=photos"}
+{"say": "play song.mp3", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "open | what=music/song.mp3"}
+{"say": "open the march invoice", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "open | what=invoices/march.pdf"}
+{"say": "delete notes.txt", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "trash | what=notes.txt"}
+{"say": "get rid of the old folder", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "trash | what=old"}
+{"say": "throw draft.docx in the trash", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "trash | what=draft.docx"}
+{"say": "remove package.json", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "trash | what=package.json"}
+{"say": "i don't need todo.txt anymore, bin it", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "trash | what=todo.txt"}
+{"say": "rename notes.txt to journal.txt", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "rename | what=notes.txt | name=journal.txt"}
+{"say": "call the old folder archive instead", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "rename | what=old | name=archive"}
+{"say": "change the name of draft.docx to final.docx", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "rename | what=draft.docx | name=final.docx"}
+{"say": "tests should be called spec", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "rename | what=tests | name=spec"}
+{"say": "move notes.txt into docs", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "move | what=notes.txt | to=docs"}
+{"say": "put budget.xlsx in old", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "move | what=budget.xlsx | to=old"}
+{"say": "move todo.txt over to invoices", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "move | what=todo.txt | to=invoices"}
+{"say": "copy README.md into src", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "copy | what=README.md | to=src"}
+{"say": "make a copy of plan.md in old", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "copy | what=docs/plan.md | to=old"}
+{"say": "duplicate song.mp3 into invoices", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "copy | what=music/song.mp3 | to=invoices"}
+{"say": "clear the screen", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "clear"}
+{"say": "wipe the terminal", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "clear"}
+{"say": "clean this up, too much text on screen", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "clear"}
+{"say": "how do i make a folder", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "none"}
+{"say": "don't delete notes.txt", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "none"}
+{"say": "i moved budget.xlsx yesterday", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "none"}
+{"say": "what's the weather like", "entries": [], "want": "none"}
+{"say": "run the tests", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "none"}
+{"say": "git push", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "none"}
+{"say": "thanks!", "entries": [], "want": "none"}
+{"say": "never rename README.md", "entries": ["src/", "tests/", "README.md", "src/app.js", "package.json"], "want": "none"}
+{"say": "who made this folder", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "none"}
+{"say": "tell me a joke", "entries": [], "want": "none"}
+{"say": "is todo.txt empty?", "entries": ["music/", "music/song.mp3", "draft.docx", "invoices/", "invoices/march.pdf", "todo.txt"], "want": "none"}
+{"say": "install node", "entries": [], "want": "none"}
+{"say": "which folder am i in right now", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "where"}
+{"say": "show me the path of this directory", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "where"}
+{"say": "show me my username", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "whoami"}
+{"say": "which account am i logged in as", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "whoami"}
+{"say": "what's today's date", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "date"}
+{"say": "date and time please", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "date"}
+{"say": "go back to the directory i was just in", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "back"}
+{"say": "let me see what notes.txt says", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "read | what=notes.txt"}
+{"say": "what does plan.md contain", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "read | what=docs/plan.md"}
+{"say": "give me the top 3 lines of notes.txt", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "head | what=notes.txt | n=3"}
+{"say": "peek at the start of plan.md", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "head | what=docs/plan.md"}
+{"say": "last 20 lines of notes.txt please", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "tail | what=notes.txt | n=20"}
+{"say": "what's at the bottom of plan.md", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "tail | what=docs/plan.md"}
+{"say": "look for the word invoice in docs", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "search | text=invoice | in=docs"}
+{"say": "which files here mention budget", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "search | text=budget | in=."}
+{"say": "grep for todo in notes.txt", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "search | text=todo | what=notes.txt"}
+{"say": "find anything called plan", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "find | name=plan | in=."}
+{"say": "locate files named report inside docs", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "find | name=report | in=docs"}
+{"say": "compress the photos folder", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "zip | what=photos"}
+{"say": "turn old into a tarball", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "zip | what=old"}
+{"say": "extract backup.tar.gz", "entries": ["backup.tar.gz", "site.zip", "src/", "README.md", "src/app.js"], "want": "unzip | what=backup.tar.gz"}
+{"say": "unpack the site zip", "entries": ["backup.tar.gz", "site.zip", "src/", "README.md", "src/app.js"], "want": "unzip | what=site.zip"}
+{"say": "i want to change some text in README.md with nano", "entries": ["backup.tar.gz", "site.zip", "src/", "README.md", "src/app.js"], "want": "edit | what=README.md"}
+{"say": "open app.js in the editor", "entries": ["backup.tar.gz", "site.zip", "src/", "README.md", "src/app.js"], "want": "edit | what=src/app.js"}
+{"say": "how do i use grep", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "none"}
+{"say": "don't compress photos", "entries": ["photos/", "docs/", "docs/plan.md", "notes.txt", "budget.xlsx", "old/"], "want": "none"}

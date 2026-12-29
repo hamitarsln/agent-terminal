@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+app/Agent Terminal.app/
+model/.venv
+model/base/
+model/data/
+model/work/
