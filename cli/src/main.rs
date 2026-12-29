@@ -1,4 +1,4 @@
-//! agent-terminal: a sentence in plain words becomes one shell command, checked by code.
+//! agent-terminal, an agent-based terminal: a sentence in plain words becomes one shell command, checked by code.
 //!
 //!   agent-terminal init zsh|bash|powershell   the glue for a shell: eval "$(agent-terminal init zsh)"
 //!   agent-terminal plan [--shell posix|powershell] SENTENCE

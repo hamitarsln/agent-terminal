@@ -3,7 +3,7 @@ name = "agent-terminal"
 version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "Plain-word jobs in the shell, in Turkish or English, with a small local model"
+description = "An agent-based terminal: a sentence in Turkish or English becomes one checked shell command, picked by a small local model"
 
 [dependencies]
 serde_json = "1"
