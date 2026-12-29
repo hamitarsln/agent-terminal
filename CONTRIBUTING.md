@@ -15,7 +15,7 @@ Questions and ideas go to [Discussions](https://github.com/hamitarsln/agent-term
 ```sh
 git clone https://github.com/hamitarsln/agent-terminal && cd agent-terminal
 cargo build --release                   # stable Rust; the binary is target/release/agent-terminal
-ollama pull qwen2.5:1.5b                # or the trained model, see the README
+ollama pull hamitarsln/agent-terminal:0.8b   # 444 MB; any Ollama chat model works too
 eval "$(target/release/agent-terminal init zsh)"     # try it in this shell only
 AT_STEPS=true abi burada neler var      # show-steps: what was offered, what the model said, why it runs or waits
 ```

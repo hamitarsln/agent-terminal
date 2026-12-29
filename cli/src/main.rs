@@ -46,7 +46,7 @@ impl Settings {
     fn ctx(&self, shell: Shell) -> Ctx {
         Ctx {
             home: home(),
-            model: self.get("AT_MODEL", "model").filter(|m| !m.is_empty()).unwrap_or("qwen2.5:1.5b".into()),
+            model: self.get("AT_MODEL", "model").filter(|m| !m.is_empty()).unwrap_or("hamitarsln/agent-terminal:0.8b".into()),
             shell,
             auto: self.jobs("AT_AUTO", "runs-alone", &plan::AUTO),
             never: self.jobs("AT_NEVER", "never", &[]),

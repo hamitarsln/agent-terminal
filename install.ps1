@@ -13,4 +13,5 @@ if (($path -split ';') -notcontains $dir) { [Environment]::SetEnvironmentVariabl
 "agent-terminal is in $dir"
 "Add this line to your PowerShell profile (notepad `$PROFILE), then open a new terminal:"
 "  agent-terminal init powershell | Out-String | Invoke-Expression"
-if (-not (Get-Command ollama -ErrorAction Ignore)) { "It needs Ollama for its model: https://ollama.com/download, then: ollama pull qwen2.5:1.5b" }
+if (-not (Get-Command ollama -ErrorAction Ignore)) { "It needs Ollama: https://ollama.com/download" }
+"Then its model, 444 MB: ollama pull hamitarsln/agent-terminal:0.8b"

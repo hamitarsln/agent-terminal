@@ -20,4 +20,5 @@ case "${SHELL##*/}" in
   bash) echo "Add this line to ~/.bashrc, then open a new terminal:"; echo "  eval \"\$($dir/agent-terminal init bash)\"" ;;
   *) echo "Add to your shell's startup file one of:"; echo "  eval \"\$($dir/agent-terminal init zsh)\"     (zsh)"; echo "  eval \"\$($dir/agent-terminal init bash)\"    (bash 4 or later)" ;;
 esac
-command -v ollama >/dev/null || echo "It needs Ollama for its model: https://ollama.com/download, then: ollama pull qwen2.5:1.5b"
+command -v ollama >/dev/null || echo "It needs Ollama: https://ollama.com/download"
+echo "Then its model, 444 MB: ollama pull hamitarsln/agent-terminal:0.8b"

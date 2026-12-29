@@ -49,11 +49,13 @@ What code checks, with the case that made each rule:
 
 ## Install
 
-It needs [Ollama](https://ollama.com/download) and a model:
+It needs [Ollama](https://ollama.com/download) and the model, 444 MB:
 
 ```sh
-ollama pull qwen2.5:1.5b        # or the trained model below, when it is published
+ollama pull hamitarsln/agent-terminal:0.8b
 ```
+
+Until the first release is out, use the last line of this section, from source.
 
 macOS and Linux:
 
@@ -159,6 +161,8 @@ What code cannot see is the job itself when the sentence carries the right names
 
 ¹ Measured once with the earlier zsh build; that model is no longer installed here.
 
+No sentence of the first three exams is in the training data. The hard exam was written after training; one of its sentences, `npm install`, happens to be in it.
+
 Apple M4, 16 GB, Ollama 0.40.25, temperature 0, 2026-12-29. Summaries are in `model/results.jsonl`. To run them again:
 
 ```sh
@@ -172,7 +176,13 @@ Each case line carries `heard` (the model's answer), `exp`, `got` and `verdict`,
 
 ## The model
 
-`agent-terminal:0.8b` is Qwen3.5-0.8B, fine-tuned for this job table and quantized to 4 bits. It gets a short raw prompt, the entries and the sentence, and answers in one short line. It will be on Ollama and Hugging Face. Any Ollama chat model works too, with a longer prompt that lists the jobs.
+`agent-terminal:0.8b` is Qwen3.5-0.8B, fine-tuned for this job table and quantized to 4 bits. It gets a short raw prompt, the entries and the sentence, and answers in one short line. Any Ollama chat model works too, with a longer prompt that lists the jobs.
+
+| Where | What |
+|---|---|
+| [ollama.com/hamitarsln/agent-terminal](https://ollama.com/hamitarsln/agent-terminal) | The 4-bit build the benchmarks ran, 444 MB |
+| [huggingface.co/Hamitizm/agent-terminal-0.8b](https://huggingface.co/Hamitizm/agent-terminal-0.8b) | The merged weights in bf16, for transformers, fine-tuning and other runtimes |
+| [huggingface.co/datasets/Hamitizm/agent-terminal-data](https://huggingface.co/datasets/Hamitizm/agent-terminal-data) | The 73,013 training rows and the four exams |
 
 `model/gen.py` writes the training sentences from templates, `teach.py` has a larger model rewrite them the way people type, and `train_gpu.py` trains on one GPU.
 
@@ -183,7 +193,7 @@ One `key = value` per line in `~/.config/agent-terminal/config`. A change counts
 | Key | Variable | Default | |
 |---|---|---|---|
 | `prefix` | `AT_PREFIX` | `abi` | The word that starts a sentence. It must be one word that is not a command |
-| `model` | `AT_MODEL` | `qwen2.5:1.5b` | The Ollama model |
+| `model` | `AT_MODEL` | `hamitarsln/agent-terminal:0.8b` | The Ollama model |
 | `runs-alone` | `AT_AUTO` | the making, going and reading jobs | Jobs that run without asking, by name |
 | `never` | `AT_NEVER` | none | Jobs that are never done |
 | `show-steps` | `AT_STEPS` | `false` | `true` shows what the model was asked, what it understood and why the command runs or waits |

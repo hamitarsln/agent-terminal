@@ -65,7 +65,7 @@ accent = {}
 
 fn defaults() -> Config {
     let font = if cfg!(target_os = "macos") { "SF Mono" } else if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" };
-    [("prefix", "abi"), ("model", "qwen2.5:1.5b"), ("start-model", "true"),
+    [("prefix", "abi"), ("model", "hamitarsln/agent-terminal:0.8b"), ("start-model", "true"),
      ("runs-alone", "make-folder make-file go show clear where whoami date back read head tail search find zip"), ("never", ""),
      ("show-steps", "false"), ("font-family", font), ("font-size", "14"), ("line-height", "1.3"), ("background", "#0b0b0b"),
      ("foreground", "#e8e8e3"), ("accent", "#e3242b")].into_iter().map(|(k, v)| (k.into(), v.into())).collect()
