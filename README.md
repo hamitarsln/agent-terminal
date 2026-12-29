@@ -108,10 +108,10 @@ From source, with [Rust](https://rustup.rs): `cargo install --git https://github
 
 A window with the terminal already loaded, for macOS, Linux and Windows. It starts Ollama when it opens if nothing serves it, and stops it when it closes. Settings (Cmd-, or Ctrl-,) change the word, the model, which jobs run alone and the look, and download models.
 
-Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): the `.dmg` for macOS, Apple silicon or Intel. The Linux and Windows app files come with the first release built by CI; until then, build it from source as below. It is not signed by Apple or Microsoft yet:
+Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): the `.dmg` for macOS, Apple silicon or Intel, and `Agent.Terminal_0.2.0_x64-setup.exe` for Windows 10 and 11. The Linux app files come with the first release built by CI; until then, build it from source as below. It is not signed by Apple or Microsoft yet:
 
 - macOS: after copying it to Applications, `xattr -dr com.apple.quarantine "/Applications/Agent Terminal.app"`, or System Settings → Privacy & Security → Open Anyway.
-- Windows: More info → Run anyway.
+- Windows: SmartScreen says it is from an unknown publisher: More info → Run anyway. It needs Microsoft Edge WebView2, which Windows 10 and 11 have; the installer fetches it if not.
 
 From source:
 
