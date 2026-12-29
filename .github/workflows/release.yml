@@ -1,0 +1,39 @@
+name: release
+# A tag such as v0.2.0 makes a release with the program for each system.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }
+  cli:
+    needs: create
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update -q && sudo apt-get install -yq musl-tools
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: Pack and upload
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd target/${{ matrix.target }}/release
+          if [[ $RUNNER_OS == Windows ]]; then f=agent-terminal-${{ matrix.target }}.zip; 7z a "$f" agent-terminal.exe
+          else f=agent-terminal-${{ matrix.target }}.tar.gz; tar -czf "$f" agent-terminal; fi
+          gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" --clobber

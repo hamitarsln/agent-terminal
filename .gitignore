@@ -5,3 +5,4 @@ model/.venv
 model/base/
 model/data/
 model/work/
+/target/

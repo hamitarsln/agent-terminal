@@ -8,37 +8,50 @@ abi masaüstüne git
 abi rapor.pdf'i arşiv klasörüne taşı
 ```
 
-A small local model reads the sentence and picks a job from a fixed list, plus the files and words it needs. The command is built by code, not written by the model. Nothing leaves your Mac.
+A small local model reads the sentence and picks a job from a fixed list, plus the files and words it needs. The command is built by code, not written by the model. Nothing leaves your computer.
 
 - Making a folder, going somewhere, listing or reading run at once.
 - Removing, moving, renaming, copying, unpacking and editing wait for Enter, and say first what will happen.
-- Removing goes to the Trash.
+- Removing goes to the Trash or the Recycle Bin.
 - Anything that is not one of the jobs, the terminal does not do.
+
+Works in zsh and bash on macOS and Linux, and in PowerShell on Windows.
 
 ## Install
 
-Needs macOS 15 or later and [Ollama](https://ollama.com).
+It needs [Ollama](https://ollama.com/download) and a model:
 
 ```sh
-git clone https://github.com/hamitarsln/agent-terminal ~/agent-terminal
 ollama pull qwen2.5:1.5b        # or the trained model below, when it is published
-echo 'source ~/agent-terminal/agent-terminal.zsh' >> ~/.zshrc
 ```
 
-Open a new terminal and start a line with `abi`.
-
-### The app
-
-A window with the terminal already loaded. It starts the model when it opens and stops it when it closes. Settings (Cmd-,) change the word, the model, which jobs run alone and the look.
+macOS and Linux:
 
 ```sh
-zsh app/build.sh                # needs the Xcode command line tools
-open "app/Agent Terminal.app"
+curl -fsSL https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.sh | sh
 ```
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.ps1 | iex
+```
+
+Then add one line to your shell's startup file and open a new terminal:
+
+| Shell | File | Line |
+|---|---|---|
+| zsh | `~/.zshrc` | `eval "$(agent-terminal init zsh)"` |
+| bash 4+ | `~/.bashrc` | `eval "$(agent-terminal init bash)"` |
+| PowerShell | `$PROFILE` | `agent-terminal init powershell \| Out-String \| Invoke-Expression` |
+
+Start a line with `abi`.
+
+From source, with [Rust](https://rustup.rs): `cargo install --git https://github.com/hamitarsln/agent-terminal agent-terminal`.
 
 ## The model
 
-`agent-terminal:0.8b` is Qwen3.5-0.8B trained for exactly this terminal. It is 444 MB at 4 bits. It will be on Ollama and Hugging Face. Any Ollama chat model works too: set `AT_MODEL`, or pick one in Settings.
+`agent-terminal:0.8b` is Qwen3.5-0.8B trained for exactly this terminal. It is 444 MB at 4 bits. It will be on Ollama and Hugging Face. Any Ollama chat model works too.
 
 Right answers on the exams in `model/`, on an Apple Silicon Mac:
 
@@ -50,30 +63,35 @@ Right answers on the exams in `model/`, on an Apple Silicon Mac:
 
 A wrong answer is counted apart when it would have run without asking: 1, 1 and 0 for the trained model. Raw results are in `model/results.jsonl`.
 
-`model/` holds the training code: `gen.py` writes the training sentences, `teach.py` has a larger model rewrite them as people really type, `train_gpu.py` trains on one GPU, and `eval.zsh` runs an exam through the terminal's own code.
+`model/` holds the training code: `gen.py` writes the training sentences, `teach.py` has a larger model rewrite them as people really type, and `train_gpu.py` trains on one GPU. An exam runs through the terminal's own code:
 
 ```sh
-zsh model/eval.zsh agent-terminal:0.8b model/eval-tr.jsonl | tail -1
+agent-terminal exam agent-terminal:0.8b model/eval-tr.jsonl | tail -1
 ```
 
 ## Settings
 
-In the shell, set these before the `source` line:
+One `key = value` per line in `~/.config/agent-terminal/config`. A change counts from the next sentence; a new prefix from the next terminal. A variable of the same name overrides the file.
 
-| Variable | Default | |
-|---|---|---|
-| `AT_PREFIX` | `abi` | The word that starts a sentence |
-| `AT_MODEL` | `agent-terminal:0.8b` | The Ollama model |
-| `AT_AUTO` | making, going, reading jobs | Jobs that run without asking |
-| `AT_NEVER` | empty | Jobs that never run |
-| `AT_STEPS` | `0` | `1` shows what the model was asked and why a command runs or waits |
+| Key | Variable | Default | |
+|---|---|---|---|
+| `prefix` | `AT_PREFIX` | `abi` | The word that starts a sentence. It must be one word that is not a command |
+| `model` | `AT_MODEL` | `qwen2.5:1.5b` | The Ollama model |
+| `runs-alone` | `AT_AUTO` | the making, going and reading jobs | Jobs that run without asking, by name |
+| `never` | `AT_NEVER` | none | Jobs that are never done |
+| `show-steps` | `AT_STEPS` | `false` | `true` shows what the model was asked, what it understood and why the command runs or waits |
 
-The terminal keeps a log of your sentences in `~/.local/share/agent-terminal/usage.jsonl`, on your Mac only. `AT_LEARN=0` turns it off.
+The jobs: `make-folder make-file go show open trash rename move copy clear where whoami date back read head tail search find zip unzip edit`.
+
+The terminal keeps a log of your sentences in `~/.local/share/agent-terminal/usage.jsonl`, on your computer only. `AT_LEARN=0` turns it off.
 
 ## Check
 
 ```sh
-zsh agent-terminal.zsh --check
+cargo test
+zsh -f cli/tests/glue.zsh target/release/agent-terminal
+bash cli/tests/glue-bash.sh target/release/agent-terminal          # needs tmux
+pwsh -NoProfile -File cli/tests/glue.ps1 target/release/agent-terminal
 zsh agent-terminal.probes.zsh prefix
 ```
 

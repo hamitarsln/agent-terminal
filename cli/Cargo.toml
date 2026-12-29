@@ -1,0 +1,10 @@
+[package]
+name = "agent-terminal"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Plain-word jobs in the shell, in Turkish or English, with a small local model"
+
+[dependencies]
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["json"] }

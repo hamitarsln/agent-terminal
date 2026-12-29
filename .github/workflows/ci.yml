@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: zsh and bash glue
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq zsh tmux
+          zsh -f cli/tests/glue.zsh target/release/agent-terminal
+          bash cli/tests/glue-bash.sh target/release/agent-terminal
+      - name: zsh glue
+        if: runner.os == 'macOS'
+        run: zsh -f cli/tests/glue.zsh target/release/agent-terminal
+      - name: PowerShell glue
+        run: pwsh -NoProfile -File cli/tests/glue.ps1 target/release/agent-terminal${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Windows PowerShell 5.1 glue
+        if: runner.os == 'Windows'
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File cli/tests/glue.ps1 target/release/agent-terminal.exe

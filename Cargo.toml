@@ -1,0 +1,10 @@
+[workspace]
+members = ["cli"]
+exclude = ["app/src-tauri"]          # the desktop app builds on its own: npx @tauri-apps/cli build
+resolver = "2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+codegen-units = 1
