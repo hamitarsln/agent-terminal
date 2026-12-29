@@ -1,0 +1,25 @@
+[package]
+name = "agent-terminal-app"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Agent Terminal: a terminal window with the agent terminal already loaded"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-window-state = "2"
+portable-pty = "0.9"
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["json"] }
+
+# Its own workspace: the repo root's Cargo.toml excludes this folder.
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1

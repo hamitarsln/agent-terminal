@@ -14,13 +14,15 @@
 <div id="t"></div>
 <script src="xterm.js"></script>
 <script src="addon-fit.js"></script>
-<script>
-// The look from ~/.config/agent-terminal/config, checked by the app. The settings window sends a new one with applyLook.
+<script type="module">
+const { invoke, Channel } = window.__TAURI__.core
+const { listen } = window.__TAURI__.event
+// The look from ~/.config/agent-terminal/config, checked by the app. The settings window sends a new one as the event "look".
 const look = (C) => {
   const bg = C.background || '#0b0b0b', fg = C.foreground || '#e8e8e3', ac = C.accent || '#e3242b'
   document.documentElement.style.background = document.body.style.background = bg
   return {
-    fontFamily: C.fontFamily || 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: C.fontSize || 14, lineHeight: C.lineHeight || 1.3,
+    fontFamily: C.fontFamily || 'ui-monospace, "SF Mono", Menlo, Consolas, monospace', fontSize: C.fontSize || 14, lineHeight: C.lineHeight || 1.3,
     theme: {
       background: bg, foreground: fg, cursor: ac, cursorAccent: bg, selectionBackground: ac + '55',
       black: bg, red: ac, green: '#8fbf7f', yellow: '#e0c36a', blue: '#7fa7d9', magenta: '#c792ea', cyan: '#7fc8c8', white: '#e8e8e3',
@@ -28,21 +30,29 @@ const look = (C) => {
     },
   }
 }
-const term = new Terminal({ ...look(window.CONFIG || {}), cursorBlink: true, macOptionIsMeta: true, scrollback: 5000 })
+const term = new Terminal({ ...look(await invoke('get_look')), cursorBlink: true, macOptionIsMeta: true, scrollback: 5000 })
 const fit = new FitAddon.FitAddon()
 term.loadAddon(fit)
 term.open(document.getElementById('t'))
 fit.fit()
-const send = (m) => webkit.messageHandlers.pty.postMessage(m)
-term.onData((d) => send({ t: 'in', d }))
-term.onResize(({ cols, rows }) => send({ t: 'size', cols, rows }))
+term.onData((d) => invoke('pty_write', { d }))
+term.onResize(({ cols, rows }) => invoke('pty_resize', { cols, rows }))
 addEventListener('resize', () => fit.fit())
-window.applyLook = (C) => { Object.assign(term.options, look(C)); fit.fit() }
-// The app sends what the shell prints as base64; xterm joins split UTF-8 itself.
-window.out = (b) => term.write(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)))
+listen('look', (e) => { Object.assign(term.options, look(e.payload)); fit.fit() })
+// Off the Mac, Ctrl-C and Ctrl-V belong to the shell: Ctrl-Shift-C copies and Ctrl-Shift-V pastes, as do the Edit menu's items.
+const copy = () => navigator.clipboard.writeText(term.getSelection())
+const paste = () => navigator.clipboard.readText().then((t) => term.paste(t))
+if (!/Mac/.test(navigator.platform)) term.attachCustomKeyEventHandler((e) => {
+  if (e.type !== 'keydown' || !e.ctrlKey || !e.shiftKey || !/^Key[CV]$/.test(e.code)) return true
+  e.preventDefault(); (e.code === 'KeyC' ? copy : paste)(); return false
+})
+listen('edit', (e) => (e.payload === 'copy' ? copy : paste)())
 // For the self-test: the screen as text.
 window.dump = () => { const b = term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) s += b.getLine(i).translateToString(true) + '\n'; return s.trimEnd() }
-send({ t: 'ready', cols: term.cols, rows: term.rows })
+// What the shell prints comes as raw bytes; xterm joins split UTF-8 itself.
+const out = new Channel()
+out.onmessage = (b) => term.write(new Uint8Array(b))
+invoke('pty_start', { cols: term.cols, rows: term.rows, onData: out })
 term.focus()
 </script>
 </body>

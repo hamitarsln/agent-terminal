@@ -49,6 +49,24 @@ Start a line with `abi`.
 
 From source, with [Rust](https://rustup.rs): `cargo install --git https://github.com/hamitarsln/agent-terminal agent-terminal`.
 
+### The app
+
+A window with the terminal already loaded, for macOS, Linux and Windows. It starts Ollama when it opens if nothing serves it, and stops it when it closes. Settings (Cmd-, or Ctrl-,) change the word, the model, which jobs run alone and the look, and download models.
+
+Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): the `.dmg` for macOS, the `.deb` or `.AppImage` for Linux, the `-setup.exe` for Windows. It is not signed by Apple or Microsoft yet:
+
+- macOS: after copying it to Applications, `xattr -dr com.apple.quarantine "/Applications/Agent Terminal.app"`, or System Settings → Privacy & Security → Open Anyway.
+- Windows: More info → Run anyway.
+
+From source:
+
+```sh
+cargo build --release
+mkdir -p app/src-tauri/binaries
+cp target/release/agent-terminal app/src-tauri/binaries/agent-terminal-$(rustc -vV | sed -n 's/^host: //p')
+cd app && npx @tauri-apps/cli@2 build
+```
+
 ## The model
 
 `agent-terminal:0.8b` is Qwen3.5-0.8B trained for exactly this terminal. It is 444 MB at 4 bits. It will be on Ollama and Hugging Face. Any Ollama chat model works too.

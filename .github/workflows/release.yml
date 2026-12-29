@@ -37,3 +37,29 @@ jobs:
           if [[ $RUNNER_OS == Windows ]]; then f=agent-terminal-${{ matrix.target }}.zip; 7z a "$f" agent-terminal.exe
           else f=agent-terminal-${{ matrix.target }}.tar.gz; tar -czf "$f" agent-terminal; fi
           gh release upload "$GITHUB_REF_NAME" "$f" --repo "$GITHUB_REPOSITORY" --clobber
+  app:
+    needs: create
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin, bundles: dmg }
+          - { os: macos-latest, target: x86_64-apple-darwin, bundles: dmg }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: 'deb,appimage' }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, bundles: nsis }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: rustup target add ${{ matrix.target }}
+      - name: Build the app with the program inside, and upload it
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          x=; [[ $RUNNER_OS == Windows ]] && x=.exe
+          cargo build --release --target ${{ matrix.target }}
+          mkdir -p app/src-tauri/binaries && cp target/${{ matrix.target }}/release/agent-terminal$x app/src-tauri/binaries/agent-terminal-${{ matrix.target }}$x
+          cd app && npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" src-tauri/target/${{ matrix.target }}/release/bundle/*/*.{dmg,deb,AppImage,exe} --repo "$GITHUB_REPOSITORY" --clobber

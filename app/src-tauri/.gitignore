@@ -1,0 +1,4 @@
+/target/
+/gen/
+# The agent-terminal program, copied here for the bundle: binaries/agent-terminal-<target triple>
+/binaries/

@@ -183,10 +183,12 @@
   <button id="save" type="button" disabled>Save</button>
 </footer>
 
-<script>
-const S = window.SETTINGS || { values: {}, models: [], fonts: [] }
+<script type="module">
+const { invoke } = window.__TAURI__.core
+const post = (m) => invoke('settings', m)
+// The file as the app read it, the models Ollama has and the downloads under way.
+const S = await post({ t: 'data' })
 const $ = (id) => document.getElementById(id)
-const post = (m) => webkit.messageHandlers.settings.postMessage(m)
 const NOTES = { 'agent-terminal:0.8b': 'Trained for this terminal · Turkish and English · 444 MB · 81 of 84, 56 of 60 and 24 of 24 right', 'qwen2.5:0.5b': 'Smallest · quick to download', 'qwen2.5:1.5b': 'Turkish and English',
   'qwen2.5:3b': 'Turkish and English · larger', 'qwen3.5:4b': 'Large · slower · 48 of 60 right in Turkish' }
 // Models offered for download, with their download size from the Ollama registry (read 2026-12-27).
@@ -260,7 +262,7 @@ function draw(name) {
   if (total && p.status.startsWith('pulling')) { bar.value = done / total; say.textContent = `${mb(done)} of ${mb(total)} · ${Math.floor(done / total * 100)}%` }
   else if (/verifying|writing/.test(p.status)) { bar.value = 1; say.textContent = 'Checking' }
 }
-window.pulling = (o) => {
+const pulling = (o) => {
   if (o.end) {
     if (o.ok) { installed = o.models; pulls[o.name] = { note: 'Installed · Save to use it' }; chosen = o.name }
     else pulls[o.name] = { error: o.error }
@@ -272,6 +274,7 @@ window.pulling = (o) => {
   if (!document.querySelector(`.model.off[data-name="${CSS.escape(o.name)}"] progress`)) models()
   draw(o.name)
 }
+window.__TAURI__.event.listen('pulling', (e) => pulling(e.payload))
 $('models').onclick = (e) => {
   const b = e.target.closest('[data-pull]'); if (!b) return
   const n = b.dataset.pull, p = pulls[n]
@@ -281,8 +284,23 @@ $('models').onclick = (e) => {
 $('models').addEventListener('change', (e) => { if (e.target.name === 'model') chosen = e.target.value })
 models()
 
-const fonts = [...new Set([v['font-family'] || 'SF Mono', 'SF Mono', ...S.fonts])]
-$('font').innerHTML = fonts.map((f) => `<option ${f === (v['font-family'] || 'SF Mono') ? 'selected' : ''}>${esc(f)}</option>`).join('')
+// Monospaced fonts on this computer, found by measuring: a font is here if text in it measures other than in the
+// fallback, and monospaced if "iiii" and "WWWW" measure the same.
+const CANDIDATES = ['SF Mono', 'Menlo', 'Monaco', 'Courier New', 'Courier', 'Andale Mono', 'PT Mono', 'JetBrains Mono', 'Fira Code',
+  'Fira Mono', 'Source Code Pro', 'Hack', 'IBM Plex Mono', 'Cascadia Code', 'Cascadia Mono', 'Consolas', 'Lucida Console',
+  'DejaVu Sans Mono', 'Liberation Mono', 'Ubuntu Mono', 'Noto Sans Mono', 'Roboto Mono', 'Inconsolata', 'Iosevka', 'Victor Mono',
+  'Geist Mono', 'Berkeley Mono', 'Commit Mono', 'Monaspace Neon', 'Space Mono', 'Red Hat Mono', 'Anonymous Pro', 'Droid Sans Mono']
+function monoFonts(names) {
+  const c = document.createElement('canvas').getContext('2d'), generic = ['monospace', 'serif', 'sans-serif']
+  const w = (font, text) => { c.font = '48px ' + font; return c.measureText(text).width }
+  const probe = 'mmmmmmmmmwwwwwlli10OQ@#', base = generic.map((g) => w(g, probe))
+  return names.filter((f) => {
+    const q = `"${f.replace(/["\\]/g, '')}"`
+    return generic.some((g, i) => Math.abs(w(`${q}, ${g}`, probe) - base[i]) > 0.01) && Math.abs(w(`${q}, serif`, 'iiii') - w(`${q}, serif`, 'WWWW')) < 0.01
+  })
+}
+const fonts = [...new Set([v['font-family'], ...monoFonts(CANDIDATES)].filter(Boolean))]
+$('font').innerHTML = fonts.map((f) => `<option ${f === v['font-family'] ? 'selected' : ''}>${esc(f)}</option>`).join('')
 
 $('themes').innerHTML = THEMES.map((t, i) => `<button class="theme" type="button" data-i="${i}"><i style="background:${t.background};color:${t.foreground};box-shadow:inset 0 -3px ${t.accent}">Aa</i>${t.name}</button>`).join('')
 $('themes').onclick = (e) => {
@@ -341,23 +359,26 @@ function save() {
   const f = changed()
   if ($('save').disabled) return
   $('save').disabled = true
-  post({ t: 'save', ...f })
+  post({ t: 'save', ...f }).then(saved, (e) => saved({ problems: [String(e)] }))
 }
-// The app answers with the problems it found in what it wrote; none means it took everything.
-window.saved = (problems) => {
+// The app answers with the problems it found in what it wrote; none means it took everything. The shell read its
+// prefix when it started, so a new prefix works when the app opens again.
+const saved = ({ problems, prefix }) => {
   if (!problems.length) clean = JSON.stringify(read())
   changed()
-  $('status').textContent = problems.length ? 'Not understood: ' + problems.join(', ') : 'Saved · the look now, the rest at your next prompt'
+  $('status').textContent = problems.length ? 'Not understood: ' + problems.join(', ')
+    : prefix ? 'Saved · the new prefix works when the app opens again' : 'Saved · the look now, the rest at your next sentence'
   $('status').className = problems.length ? 'bad' : ''
 }
 $('save').onclick = save
 $('edit').onclick = () => post({ t: 'edit' })
 addEventListener('keydown', (e) => {
-  if (e.metaKey && e.key === 's') { e.preventDefault(); save() }
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save() }
   if (e.key === 'Escape') post({ t: 'close' })
   if (e.key === 'Enter' && e.target.matches('input[type=text]')) save()
 })
 changed(); careful()
+post({ t: 'shown' })
 </script>
 </body>
 </html>

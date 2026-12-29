@@ -27,3 +27,10 @@ jobs:
       - name: Windows PowerShell 5.1 glue
         if: runner.os == 'Windows'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File cli/tests/glue.ps1 target/release/agent-terminal.exe
+      - name: The app builds
+        shell: bash
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev; fi
+          t=$(rustc -vV | sed -n 's/^host: //p'); x=; [[ $RUNNER_OS == Windows ]] && x=.exe
+          mkdir -p app/src-tauri/binaries && cp target/release/agent-terminal$x app/src-tauri/binaries/agent-terminal-$t$x
+          cargo build --release --manifest-path app/src-tauri/Cargo.toml
