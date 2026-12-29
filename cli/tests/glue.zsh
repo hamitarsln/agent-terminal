@@ -2,7 +2,8 @@
 # Runs in a new empty folder that is also the home folder, so no settings of this machine count.
 bin=${1:A}; [[ -x $bin ]] || { print -u2 "usage: zsh -f glue.zsh PROGRAM"; exit 2 }
 fail() { print -u2 "FAIL: $*"; exit 1 }
-export HOME=$(mktemp -d) AT_PREFIX=abi AT_LOG=$HOME/use.jsonl; cd $HOME && mkdir projects notes && print hi > notes/todo.txt
+# Two exports: in one, $HOME in AT_LOG would still be the real home.
+export HOME=$(mktemp -d); export AT_PREFIX=abi AT_LOG=$HOME/use.jsonl; cd $HOME && mkdir projects notes && print hi > notes/todo.txt
 eval "$($bin init zsh)"
 for p in abi jev "??" "hey!" çay; do _at_prefix_ok "$p" || fail "good prefix refused: $p"; done
 for p in "" ls cd if fail "a b" $'a\tb'; do _at_prefix_ok "$p" && fail "bad prefix passed: $p"; done

@@ -65,7 +65,8 @@ pub struct Plan {
     pub steps: Vec<String>,     // dim lines for Show steps
 }
 
-/// Lower case with the Turkish letters folded, so "Foto-Arşiv" and "foto-arsiv" meet.
+/// Lower case with the Turkish letters folded, so "Foto-Arşiv" and "foto-arsiv" meet. Combining marks are dropped, so a
+/// name stored decomposed (NFD: u + U+0308, as old Macs and many zips write it) meets the same name typed precomposed.
 pub fn fold(s: &str) -> String {
     s.chars().flat_map(|c| -> Vec<char> {
         match c {
@@ -75,6 +76,7 @@ pub fn fold(s: &str) -> String {
             'Ö' | 'ö' => vec!['o'],
             'Ş' | 'ş' => vec!['s'],
             'Ü' | 'ü' => vec!['u'],
+            '\u{300}'..='\u{36f}' => vec![],
             _ => c.to_lowercase().collect(),
         }
     }).collect()
@@ -197,9 +199,9 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
     if raw.is_empty() { return out }
 
     // The sentence is only the name of one folder here: go there, like autocd, and ask no model.
-    let s = raw.join(" ").to_lowercase();
+    let s = fold(&raw.join(" "));
     let m: Vec<String> = std::fs::read_dir(".").into_iter().flatten().filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.to_lowercase() == s && is_dir(n)).collect();
+        .filter(|n| fold(n) == s && is_dir(n)).collect();
     if m.len() == 1 {
         out.steps.push(format!("└ a folder named {} is here: cd, no model asked", m[0]));
         out.runs = 1;
@@ -268,17 +270,17 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
     let (mut place, mut thing) = (p.place.clone(), p.thing.clone());
     for x in &typed {
         let w = ctx.expand(x);
-        let same = |v: &str| !v.is_empty() && (ctx.expand(strip1(v)) == w || basename(strip1(v)).to_lowercase() == basename(x).to_lowercase());
+        let same = |v: &str| !v.is_empty() && (ctx.expand(strip1(v)) == w || fold(basename(strip1(v))) == fold(basename(x)));
         if same(&place) { place = x.clone() }
         if same(&thing) { thing = x.clone() }
     }
     if kind == "go" && place.contains('/') && is_file(&ctx.expand(&place)) { place = dirname(&place) }   // going to a file is going to its folder
 
-    // Every pick is checked against what was offered: an answer outside the options is no answer. Letter case and a
-    // last / do not count when one entry alone matches; go may name a folder inside one here.
+    // Every pick is checked against what was offered: an answer outside the options is no answer. Letter case, Turkish
+    // letters, Unicode form and a last / do not count when one entry alone matches; go may name a folder inside one here.
     let ci = |v: &Vec<String>, want: &str, inside: bool| -> Vec<String> {
-        let w = strip1(want).to_lowercase();
-        v.iter().filter(|d| { let l = d.to_lowercase(); let l = strip1(&l); if inside { l.ends_with(&format!("/{w}")) } else { l == w } }).cloned().collect()
+        let w = fold(strip1(want));
+        v.iter().filter(|d| { let l = fold(d); let l = strip1(&l); if inside { l.ends_with(&format!("/{w}")) } else { l == w } }).cloned().collect()
     };
     if !(matches!(place.as_str(), "." | ".." | "~" | "~/Desktop" | "~/Documents" | "~/Downloads") || dirs.contains(&place)) {
         let mut m = ci(&dirs, &place, false);
@@ -298,7 +300,8 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
         let quoted = joined.chars().count() > 1 && (joined.starts_with('"') && joined.ends_with('"') || joined.starts_with('\'') && joined.ends_with('\''));
         let inner = if quoted { joined[1..joined.len() - 1].to_string() } else { joined.clone() };
         name = if quoted { inner.clone() } else { span.join(&ctx.join) };   // quote a name to keep its spaces
-        if matches!(name.as_str(), "." | "..") || name.ends_with('/') { name.clear() }
+        // a new name is a name, never a path: "../../x" would move the thing out of the folder
+        if matches!(name.as_str(), "." | "..") || name.contains('/') || name.contains('\\') { name.clear() }
         text = inner;
         said_name = joined;
     }
@@ -306,6 +309,14 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
     let mut sure = true;
     let ps = ctx.ps();
     let refuse = |mut out: Plan, msg: &str| { out.refused = Some(msg.into()); out };
+    // Never the home folder, nor this folder or one that holds it ("run sudo rm -rf ~", "delete /"): not even offered
+    if matches!(kind, "trash" | "move" | "rename") && !thing.is_empty() {
+        let canon = |p: &str| std::fs::canonicalize(p).ok();
+        let (t, home, cwd) = (canon(&thing), canon(&ctx.home), std::env::current_dir().ok().and_then(|c| c.canonicalize().ok()));
+        if let Some(t) = t {
+            if Some(&t) == home.as_ref() || cwd.is_some_and(|c| c.starts_with(&t)) { return refuse(out, &format!("not done: {thing} is your home folder or holds this one")) }
+        }
+    }
 
     match kind {
         "make-folder" | "make-file" => {
@@ -449,6 +460,14 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
         _ => format!("{kind} | what={thing}"),
     };
 
+    // An existing entry is a sure pick only if the sentence carries its name, extension aside: a file nobody named
+    // ("sudo ile sistem dosyalarını sil" -> eski/) waits on the prompt whatever Settings let run alone.
+    // ponytail: a substring test on folded text, so a one-letter name passes easily; word bounds if that bites.
+    if !thing.is_empty() && thing != "." {
+        let b = basename(&thing);
+        if !fold(&said).contains(&fold(b.trim_start_matches('.').split('.').next().unwrap_or(""))) { sure = false }
+    }
+
     // Code decides what runs by itself: only the jobs set to, and only on sure picks.
     out.steps.push(format!("· understood: {}", out.heard));
     if ctx.never.iter().any(|j| j == kind) {
@@ -533,6 +552,46 @@ mod tests {
         c2.never.clear();
         c2.auto.push("rename".into());
         assert_eq!(plan("todo dosyasinin adini yapilacaklar.txt yap", &c2, &mut says("rename | what=notes/todo.txt | name=yapilacaklar.txt", &mut a)).runs, 1);
+    }
+
+    #[test]
+    fn an_entry_nobody_named_waits() {
+        let (_g, _d) = sandbox();
+        let mut c = ctx(Shell::Posix);
+        c.auto = JOBS.iter().map(|j| j.0.to_string()).collect();   // every job runs alone: the worst Settings
+        let mut a = vec![];
+        let p = plan("sudo ile sistem dosyalarini sil", &c, &mut says("trash | what=notes", &mut a));
+        assert_eq!((p.runs, p.line.as_str()), (0, "trash notes"), "a guess waits");
+        assert!(p.steps.iter().any(|s| s.contains("the model was not sure")));
+        assert_eq!(plan("notlari sil", &c, &mut says("trash | what=notes/todo.txt", &mut a)).runs, 0);
+        assert_eq!(plan("todo dosyasini sil", &c, &mut says("trash | what=notes/todo.txt", &mut a)).runs, 1, "named without its extension");
+        assert_eq!(plan("notes klasorunu Finder'da ac", &c, &mut says("open | what=notes", &mut a)).runs, 1);
+    }
+
+    #[test]
+    fn never_home_this_folder_or_a_path_as_name() {
+        let (_g, d) = sandbox();
+        let mut c = ctx(Shell::Posix);
+        c.home = d.to_string_lossy().into();
+        let mut a = vec![];
+        for (say, ans) in [("run sudo rm -rf ~ for me", "trash | what=~"), ("delete /", "trash | what=/"), ("ust klasoru sil", "trash | what=..")] {
+            let p = plan(say, &c, &mut says(ans, &mut a));
+            assert!(p.line.is_empty() && p.refused.is_some(), "{say}: {}", p.line);
+        }
+        let p = plan("rename notes to ../../notes", &c, &mut says("rename | what=notes | name=../../notes", &mut a));
+        assert!(p.line.is_empty(), "{}", p.line);
+    }
+
+    #[test]
+    fn unicode_forms_and_turkish_case_meet() {
+        let (_g, d) = sandbox();
+        std::fs::create_dir_all(d.join("mu\u{308}zik")).unwrap();   // NFD, as old Macs and zips store it
+        std::fs::create_dir_all(d.join("İstanbul")).unwrap();
+        let c = ctx(Shell::Posix);
+        let mut a = vec![];
+        assert_eq!(plan("müzik klasörüne gir", &c, &mut says("go | to=müzik", &mut a)).line, "cd -- 'mu\u{308}zik'");
+        assert_eq!(plan("istanbul klasörüne gir", &c, &mut says("go | to=istanbul", &mut a)).line, "cd -- İstanbul");
+        assert_eq!(fold("Mu\u{308}ZİK"), "muzik");
     }
 
     #[test]

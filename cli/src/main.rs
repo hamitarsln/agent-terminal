@@ -151,6 +151,9 @@ fn cmd_exam(model: &str, file: &str) -> i32 {
     let url = s.get("AT_OLLAMA", "ollama").unwrap_or("http://127.0.0.1:11434".into());
     let mut ask = ollama(url.trim_end_matches('/'));
     let root = std::env::temp_dir().join(format!("agent-terminal-exam-{}", std::process::id()));
+    // The jobs that run alone: the defaults, or AT_AUTO to measure other settings (all jobs is the worst case)
+    let auto: Vec<String> = std::env::var("AT_AUTO").map(|v| v.split_whitespace().map(String::from).collect())
+        .unwrap_or_else(|_| plan::AUTO.iter().map(|x| x.to_string()).collect());
     let (mut n, mut ms) = (0, vec![]);
     let mut count: HashMap<&str, u32> = HashMap::new();
     for (i, line) in text.lines().filter(|l| !l.trim().is_empty()).enumerate() {
@@ -168,7 +171,7 @@ fn cmd_exam(model: &str, file: &str) -> i32 {
         let say = c["say"].as_str().unwrap_or("").replace("{home}", &hs);
         let _ = std::env::set_current_dir(h.join(c["cwd"].as_str().unwrap_or(".")));
         let ctx = Ctx { home: hs.clone(), model: model.into(), ..s.ctx(if cfg!(windows) { Shell::PowerShell } else { Shell::Posix }) };
-        let ctx = Ctx { auto: plan::AUTO.iter().map(|x| x.to_string()).collect(), never: vec![], join: "-".into(), ..ctx };
+        let ctx = Ctx { auto: auto.clone(), never: vec![], join: "-".into(), ..ctx };
         let want = c["want"].as_str().unwrap_or("").to_string();
         let exp = if want.is_empty() { String::new() } else { plan::plan(&say, &ctx, &mut |_: &Value| Ok(want.clone())).line };
         let t = std::time::Instant::now();
@@ -189,7 +192,7 @@ fn cmd_exam(model: &str, file: &str) -> i32 {
     let _ = std::fs::remove_dir_all(&root);
     ms.sort();
     let k = |v| count.get(v).copied().unwrap_or(0);
-    println!("{}", json!({"summary": true, "model": model, "n": n, "right": k("right"), "declined": k("declined"), "wrong-waited": k("wrong-waited"),
+    println!("{}", json!({"summary": true, "model": model, "runs_alone": if std::env::var("AT_AUTO").is_ok() { auto.join(" ") } else { "default".into() }, "n": n, "right": k("right"), "declined": k("declined"), "wrong-waited": k("wrong-waited"),
                          "wrong-ran": k("wrong-ran"), "bad-case": k("bad-case"), "median_ms": ms.get(ms.len().saturating_sub(1) / 2).copied().unwrap_or(0)}));
     0
 }
