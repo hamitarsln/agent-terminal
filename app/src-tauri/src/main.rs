@@ -133,7 +133,8 @@ fn which(name: &str) -> Option<PathBuf> {
         .map(|d| d.join(name)).find(|p| p.is_file())
 }
 
-/// Unix: $SHELL if it is zsh or bash, else zsh if there is one, else bash. Windows: pwsh, else Windows PowerShell.
+/// Unix: $SHELL if it is zsh or bash 4 or later, else a bash 4 from Homebrew, else zsh if there is one, else bash.
+/// macOS ships bash 3.2 as /bin/bash, which the glue cannot run. Windows: pwsh, else Windows PowerShell.
 fn shell() -> (PathBuf, Kind) {
     if cfg!(windows) {
         let p = which("pwsh.exe").or_else(|| which("powershell.exe")).unwrap_or("powershell.exe".into());
@@ -142,12 +143,20 @@ fn shell() -> (PathBuf, Kind) {
     let s = std::env::var("SHELL").unwrap_or_default();
     match Path::new(&s).file_name().and_then(|n| n.to_str()) {
         Some("zsh") => (s.into(), Kind::Zsh),
-        Some("bash") => (s.into(), Kind::Bash),
+        Some("bash") if bash4(Path::new(&s)) => (s.into(), Kind::Bash),
+        Some("bash") if bash4(Path::new(BREW[0])) || bash4(Path::new(BREW[1])) =>
+            (BREW.iter().map(PathBuf::from).find(|b| bash4(b)).unwrap(), Kind::Bash),
         _ => match which("zsh") {
             Some(z) => (z, Kind::Zsh),
             None => (which("bash").unwrap_or("/bin/bash".into()), Kind::Bash),
         },
     }
+}
+
+const BREW: [&str; 2] = ["/opt/homebrew/bin/bash", "/usr/local/bin/bash"];
+fn bash4(p: &Path) -> bool {
+    std::process::Command::new(p).args(["-c", "echo ${BASH_VERSINFO[0]}"]).output().ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok()?.trim().parse::<u32>().ok()).is_some_and(|v| v >= 4)
 }
 
 /// agent-terminal: AGENT_TERMINAL_CLI, else the copy bundled next to this program, else the one on the shell's PATH.
