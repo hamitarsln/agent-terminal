@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/hamitarsln/agent-terminal/discussions
+    about: Ask, or float an idea before it becomes an issue
+  - name: A way to make it run something it should not
+    url: https://github.com/hamitarsln/agent-terminal/security/advisories/new
+    about: Report it privately

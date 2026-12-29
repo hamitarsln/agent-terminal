@@ -1,0 +1,19 @@
+name: New job
+description: Something people ask for in plain words that is not one of the 22 jobs
+labels: ["new job"]
+body:
+  - type: textarea
+    id: sentences
+    attributes: {label: How people say it, description: A few real sentences, in any language, placeholder: "bu klasör ne kadar yer kaplıyor\nhow big is this folder"}
+    validations: {required: true}
+  - type: input
+    id: command
+    attributes: {label: The command it should build, placeholder: "du -sh -- ."}
+    validations: {required: true}
+  - type: dropdown
+    id: alone
+    attributes:
+      label: Can it run without asking?
+      description: Only jobs that change nothing that exists run alone by default.
+      options: ["Yes, it changes nothing", "No, it should wait for Enter"]
+    validations: {required: true}

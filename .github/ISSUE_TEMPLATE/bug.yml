@@ -1,0 +1,19 @@
+name: Bug
+description: Something broke that is not a wrong answer from the model
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: What you did, what you saw, what you expected}
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: Output, render: text}
+  - type: input
+    id: version
+    attributes: {label: Version, description: "`agent-terminal --version`"}
+    validations: {required: true}
+  - type: input
+    id: where
+    attributes: {label: Shell and operating system, placeholder: "bash 5.2 on Ubuntu 24.04"}
+    validations: {required: true}

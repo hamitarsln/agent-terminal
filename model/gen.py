@@ -234,7 +234,7 @@ JOBS = [(make_folder, 14), (make_file, 11), (go, 11), (show, 9), (open_, 8), (tr
         (search, 6), (find, 6), (zip_, 4), (unzip, 4), (edit, 4)]
 
 def main(count, seeds=None):
-    held = {json.loads(l)["say"].lower() for l in (HERE / "eval.jsonl").read_text().splitlines()}
+    held = {json.loads(l)["say"].lower() for f in HERE.glob("eval*.jsonl") for l in f.read_text().splitlines()}   # every exam
     out, seen = [], set()
     fns = [f for f, w in JOBS for _ in range(w)]
     while len(out) < count:

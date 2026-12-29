@@ -203,6 +203,10 @@ zsh agent-terminal.probes.zsh prefix
 agent-terminal exam agent-terminal:0.8b model/eval-hard.jsonl | tail -1   # needs Ollama and the model
 ```
 
+## Contributing
+
+Wrong answers are the most useful reports: each one becomes an exam case. Use the [issue forms](https://github.com/hamitarsln/agent-terminal/issues/new/choose), ask in [Discussions](https://github.com/hamitarsln/agent-terminal/discussions), and read [CONTRIBUTING.md](CONTRIBUTING.md) for the layout, the rules the planner keeps, adding a job and running the exams. A way to make it run something it should not goes to a private [security advisory](SECURITY.md).
+
 ## License
 
 Apache 2.0. Third-party code and the model's base are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -333,7 +333,7 @@ def mix(out_dir, seeds, *parts):
     with Turkish letters folded and case ignored, whatever its folder list."""
     from pathlib import Path
     here = Path(__file__).parent
-    exam = [json.loads(l) for f in ("eval.jsonl", "eval-tr.jsonl", "eval-paths.jsonl") for l in open(here / f)]
+    exam = [json.loads(l) for f in sorted(here.glob("eval*.jsonl")) for l in open(f)]   # every exam, the hard one too
     held = {fold(x["say"]).strip() for x in exam}
     toks = lambda s: {t for t in re.split(r"[ /._'-]+", fold(s).lower()) if len(t) >= 3}
     seen_in_exam = set().union(*(toks(x["say"] + " " + " ".join(x["entries"])) for x in exam))

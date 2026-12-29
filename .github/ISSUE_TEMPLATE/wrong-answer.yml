@@ -1,0 +1,35 @@
+name: Wrong answer
+description: A sentence did the wrong thing, or nothing when it should have done something
+labels: ["wrong answer"]
+body:
+  - type: markdown
+    attributes:
+      value: Each report like this becomes an exam case, so the next model and the next change are measured against it. Turn on show-steps first (`show-steps = true` in the settings, or `AT_STEPS=true`).
+  - type: input
+    id: say
+    attributes: {label: The sentence, description: Exactly as typed, without the prefix, placeholder: "notları projelere kopyala"}
+    validations: {required: true}
+  - type: textarea
+    id: entries
+    attributes:
+      label: What is in the folder
+      description: The output of `ls -p` (and of any folder the sentence names). Rename anything private; keep the shape.
+      render: text
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: What happened, description: The dim show-steps lines and the command, render: text}
+    validations: {required: true}
+  - type: input
+    id: want
+    attributes: {label: What should have happened, placeholder: "cp -Rn -- notlar.txt projeler/   or: nothing"}
+    validations: {required: true}
+  - type: input
+    id: model
+    attributes: {label: Model, placeholder: "agent-terminal:0.8b"}
+  - type: dropdown
+    id: shell
+    attributes: {label: Shell, options: [zsh, bash, PowerShell 7, Windows PowerShell 5.1, the app]}
+  - type: input
+    id: os
+    attributes: {label: Operating system, placeholder: "macOS 26, Ubuntu 24.04, Windows 11"}
