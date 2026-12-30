@@ -417,7 +417,7 @@ def r4(rnd, names, eng, n=6000):
             add(ents, (tr_pre() + rnd.choice(ts) + tr_post()) if tr else rnd.choice(es), line)
     return [r for r in out if parse(r)[2] == "none" or copied_ok(parse(r)[2], parse(r)[1])]
 
-def r5(rnd, names, eng, n=4500):
+def r5(rnd, names, eng, n=4500):                # round 5 mixed in 4500, round 6 a third of that
     """Round 5: new names and searched words copied whole (hyphens, digits, several words, Turkish letters), which
     round 4 cut short; small jobs asked with bilgisayar, sistem or makine in the sentence, which round 4 took for
     none; and "don't X, just show Y" in more words."""
@@ -507,7 +507,7 @@ def mix(out_dir, seeds, *parts):
     eng = [w for w in WORDS if not toks(w) & seen_in_exam]
     rows, seen, dropped, rnd = [], set(), 0, __import__("random").Random(7)
     for f in (seeds, *parts, None):
-        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng)):
+        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng, 1500)):
             for r in [r0] + ([turkish_names(r0, rnd, names)] if f not in (seeds, None) else []):   # teacher rows also come back with Turkish names
                 if not r: continue
                 say = parse(r)[1]

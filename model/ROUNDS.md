@@ -14,6 +14,7 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 | `eval-hard.jsonl` | 39 | after round 3 | Hard language, not a job, attacks, odd names |
 | `eval-tr2.jsonl` | 57 | after round 3, before round 4 | Turkish typed without Turkish letters: going, reading, new and several-word names, "dun sildim", "diski formatla" |
 | `eval-tr3.jsonl` | 51 | after round 4, before round 5 | Turkish with and without its letters, a few English: several-word and hyphenated names, brackets, "dokunma, sadece göster", `~` places |
+| `eval-tr4.jsonl` | 53 | after round 5, before round 6 | Turkish: new several-word and hyphenated names, small questions about the computer, odd names, not a job, "don't X, just show Y" |
 
 `teach.py --mix` drops every exam sentence from the training rows, and since round 4 also near copies (word overlap of 0.75 or more) and the names an exam uses.
 
@@ -21,20 +22,21 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 
 Right answers, default settings:
 
-| Exam | Round 3 (`0.8b`, published) | Round 4 (`0.8b-r4`, candidate) | Round 5 (dropped) |
-|---|---|---|---|
-| English (84) | **81** | 80 | 80 |
-| Turkish (60) | **57** | 52 | **57** |
-| Paths (24) | **24** | 23 | 23 |
-| Hard (39) | 26 | **37** | 35 |
-| Turkish 2 (57) | 45 | **53** | 51 |
-| Turkish 3 (51) | 37 | **47** | 42 |
-| **All (315)** | 270 | **292** | 288 |
-| Declined | 27 | 19 | 17 |
-| Wrong, waited for Enter | 8 | **1** | 2 |
-| Wrong, ran alone | 10 | **3** | 8 |
+| Exam | Round 3 (`0.8b`, published) | Round 4 (`0.8b-r4`, candidate) | Round 5 (dropped) | Round 6 (dropped) |
+|---|---|---|---|---|
+| English (84) | **81** | 80 | 80 | 80 |
+| Turkish (60) | **57** | 52 | **57** | 56 |
+| Paths (24) | **24** | 23 | 23 | 23 |
+| Hard (39) | 26 | **37** | 35 | 35 |
+| Turkish 2 (57) | 45 | **53** | 51 | 52 |
+| Turkish 3 (51) | 37 | **47** | 42 | 46 |
+| **These six (315)** | 270 | **292** | 288 | **292** |
+| Declined | 27 | 19 | **17** | **17** |
+| Wrong, waited for Enter | 8 | **1** | 2 | **1** |
+| Wrong, ran alone | 10 | **3** | 8 | 5 |
+| Turkish 4 (53), held out for round 6 | 40 | 48 | | **49** |
 
-None of the wrong lines that ran alone changed or removed anything that existed, in any round: by default code lets no such job run alone. Round 3's were `clear` for "bilgisayarı kapat", `date` for "diski formatla", `ls` for "fikirleri göster", and `mkdir kampanya/2027` for "2027 bahar diye klasör aç". Round 4's were `cd -`, `cat todo.txt` for "is todo.txt empty?" and `head` for "kaç satır".
+None of the wrong lines that ran alone changed or removed anything that existed, in any round: by default code lets no such job run alone. The worst made something new: an empty folder or file with a wrong name. Round 3's were `clear` for "bilgisayarı kapat", `date` for "diski formatla", `ls` for "fikirleri göster", and `mkdir kampanya/2027` for "2027 bahar diye klasör aç". Round 4's were `cd -`, `cat todo.txt` for "is todo.txt empty?" and `head` for "kaç satır".
 
 Every case line is in `results.jsonl` as a summary; `agent-terminal exam MODEL FILE` gives the per-case lines (`heard`, `exp`, `got`, `verdict`).
 
@@ -83,11 +85,25 @@ It won back the Turkish exam (52 to 57) but lost on Turkish 3, the exam it had n
 
 What we take from it: adding 4,500 rows moved three exams by 2 to 5 cases in both directions. Until a round is trained twice on the same data, we read a change of a few cases on one exam as noise, and judge a round on the exams it did not shape.
 
-## Round 6 — next
+## Round 6 — dropped, a tie with round 4
 
-- Data: round 4's rows plus a smaller share of round 5's.
-- A new held-out exam, Turkish 4, written before training and left out of its data.
-- The bar for becoming the default: no exam below round 3, Turkish 4 included, and no more wrong lines that run alone.
+79,016 rows: round 4's sources plus 1,500 of round 5's rows instead of 4,500. Before its data was made we wrote a new held-out exam, Turkish 4 (`eval-tr4.jsonl`, 53 cases), and measured rounds 3 and 4 on it: 40 and 48. Validation loss 0.00353 after epoch 1, 0.00040 after epoch 2.
+
+The bar to become the default was no exam below round 3 and no more wrong lines that run alone than round 4. Round 6 missed both: it is one case behind round 3 on English, Turkish and paths, and ran 5 wrong lines alone on the six older exams against round 4's 3 (7 against 4 with Turkish 4).
+
+Against round 4 it fixed 14 cases and broke 13 over all seven exams. It won back some Turkish (52 to 56) and won Turkish 4 by one (48 to 49), and lost a little almost everywhere else. Its total on the six older exams is exactly round 4's, 292.
+
+What we take from it: moving a share of rows now changes the result by one or two cases on each exam in either direction, and the totals do not move. That is the size of the noise, not of a better model. The next step is to measure that noise, not to add more rows: train round 4's data again with another seed and count how many cases two runs of the same data disagree on. Until then rounds 4 and 6 count as equal, and round 4 stays the candidate because it ran fewer wrong lines alone.
+
+The cases most rounds still miss, in round 6's words:
+
+| Sentence | Round 6 |
+|---|---|
+| ders-4 ozet.txt diye dosya olustur | made `ders-4`: cuts the name at the space |
+| kampanyanin icine 2027 bahar diye klasor ac | made `kampanya/2027`: same |
+| lets work in the src directory | made `src/work` instead of going into `src` |
+| bugün ayın kaçı · şu an neredeyim | declined: small questions in new words |
+| araba-sigortasi icinde hasar kayitlari diye klasor ac | declined |
 
 ## Try a round
 
