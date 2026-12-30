@@ -105,6 +105,33 @@ The cases most rounds still miss, in round 6's words:
 | bugün ayın kaçı · şu an neredeyim | declined: small questions in new words |
 | araba-sigortasi icinde hasar kayitlari diye klasor ac | declined |
 
+## What the errors say
+
+We sorted every wrong answer of rounds 3 to 6 by its raw model line (the `raw` field of `agent-terminal exam`). Three findings.
+
+**1. The model learned a vocabulary, not how to copy.** All 4,844 different names in round 6's training rows are built from 146 words. The exams hold their own names out of training on purpose, so every exam name is new to the model, and that is where it fails: it cuts a new name short, garbles it, or puts a training word in its place.
+
+| Sentence | Wanted | Model wrote | The training word |
+|---|---|---|---|
+| masaüstüne Kampanya Görselleri diye klasör aç | `Kampanya Görselleri` | `Kampanya Görseller` | `Görseller`, a name 72 times |
+| yapılacaklar.txt diye dosya oluştur | `yapılacaklar.txt` | `çalışma.txt` | `çalışma`, 60 times |
+| yeni-tasarim-2027 diye klasör oluştur | `yeni-tasarim-2027` | `yeni-tasarımlar-2027` | `tasarımlar`, 65 times |
+| araba-sigortasi icinde hasar kayitlari diye klasor ac | `hasar kayitlari` | `hasar kayitlar` | `kayıtlar`, 57 times |
+| rename taslak-v3.txt to draft-final.txt | `draft-final.txt` | `drafts-final.txt` | `drafts`, 70 times |
+| adında fatura geçen dosyaları bul | `fatura` | `atura` | (none: the first piece fell off) |
+
+Names, searched words and wrong entries make up 19 of round 4's 28 misses and 17 of round 6's 27. Code catches most of them: a name has to be a whole word of the sentence, so `Görseller` and `atura` are refused and the line is declined. The ones that pass make something new with a wrong name (`ders-4` for "ders-4 ozet.txt").
+
+**2. Small questions are asked in too few ways.** There are 698 different sentences for the date, but nearly all ask for "the time" or "tarih ve saat". "bugün ayın kaçı" never appears, and "neredeyim" appears only as "şu an sistemde neredeyim". So the model answers `none` to "bugün ayın kaçı" and "şu an neredeyim". A few misses come from parts of words: "günlüğü oku" ran `date`, because "gün" is a day.
+
+**3. Rounds 4 to 6 differ only inside a band of noise.** Of the 368 exam cases, 313 are right in rounds 4, 5 and 6 alike, 10 are wrong in all three, and 45 flip from one round to the next. The totals move by a case or two, so a difference of less than about ten cases between two rounds says nothing.
+
+So the next round changes the names, not the share of rows:
+
+- Build names from thousands of words in place of 146, plus made-up words that cannot be learned by heart, so that copying is the only way to get them right. Keep Turkish endings (`-leri`, `-ları`) and prefixes (`yeni-`, `eski-`) exactly as typed when the name is new. Strip them only to match an entry that exists ("notları kopyala" means `notlar.txt`).
+- Ask the small questions in many more ways, written by people, not by a template.
+- Measure on more cases: a large exam of sentences with held-out words, so that a real change stands out from the 45 cases that flip.
+
 ## Try a round
 
 ```sh
