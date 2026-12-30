@@ -109,12 +109,12 @@ Eight exams in `model/`, 578 cases. Each case is a sentence, the files and folde
 
 | Model | Size | English (84) | Turkish (60) | Paths (24) | Hard (39) | Median answer |
 |---|---|---|---|---|---|---|
-| agent-terminal:0.8b-r7 | 444 MB | 80 | 57 | 24 | 36 | 68–122 ms |
-| agent-terminal:0.8b, the default | 444 MB | 81 | 57 | 24 | 26 | 112–187 ms |
+| agent-terminal:0.8b, round 7, the default | 444 MB | 80 | 57 | 24 | 36 | 68–122 ms |
+| agent-terminal:0.8b-r3, round 3 | 444 MB | 81 | 57 | 24 | 26 | 112–187 ms |
 | qwen3.5:4b | 4.0 GB | 77 | 49 | 20 | 32 | 918–1283 ms |
 | qwen2.5:1.5b | 986 MB | 61 | 43 | 20 | 22 | 300–628 ms |
 
-On the four exams written later (371 cases), round 7 gets 357 right and round 3 gets 294. Round 7 builds its training names from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying. It is one case behind round 3 on English, so `0.8b` stays the default for now. Every round, with the cases it fixed and broke: [`model/ROUNDS.md`](model/ROUNDS.md).
+On the four exams written later (371 cases), round 7 gets 357 right and round 3 gets 294. Round 7 builds its training names from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying. It is one case behind round 3 on English and ahead or equal everywhere else. Since 2026-12-30 it is the default: `0.8b` and `latest` point to it, and round 3 stays as `0.8b-r3`. Every round, with the cases it fixed and broke: [`model/ROUNDS.md`](model/ROUNDS.md).
 
 ### What the checks are worth
 
@@ -122,7 +122,7 @@ At the worst settings, where every job runs alone, the checks in [What code chec
 
 | Model | Before the checks | With them |
 |---|---|---|
-| agent-terminal:0.8b | 4 | 0 |
+| agent-terminal:0.8b, round 3 | 4 | 0 |
 | qwen3.5:4b | 12 | 9 |
 | qwen2.5:1.5b | 20 | 15 |
 
@@ -156,8 +156,8 @@ Each case line carries the model's answer (`heard`), the right command (`exp`), 
 |---|---|
 | [ollama.com/hamitarsln/agent-terminal](https://ollama.com/hamitarsln/agent-terminal) | The 4-bit build the benchmarks ran, 444 MB |
 | [huggingface.co/hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) | The merged weights in bf16, for transformers, fine-tuning and other runtimes |
-| `hamitarsln/agent-terminal:0.8b-r7`, branch `r7` on Hugging Face | Round 7, a candidate: see [`model/ROUNDS.md`](model/ROUNDS.md) |
-| `hamitarsln/agent-terminal:0.8b-r4`, branch `r4` on Hugging Face | Round 4, an earlier candidate |
+| `hamitarsln/agent-terminal:0.8b-r3`, branch `r3` on Hugging Face | Round 3, the default until 2026-12-30 |
+| `hamitarsln/agent-terminal:0.8b-r4`, branch `r4` on Hugging Face | Round 4, a candidate that was not taken; every round is in [`model/ROUNDS.md`](model/ROUNDS.md) |
 | [huggingface.co/datasets/hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data) | The training rows of round 3 (rounds 4 and 7 on branches `r4` and `r7`) and the exams |
 
 How it is trained: `model/gen.py` writes template sentences, `teach.py` has a 27B model rewrite them the way people type, and `train_gpu.py` trains on one GPU.

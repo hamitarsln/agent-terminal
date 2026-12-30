@@ -23,7 +23,7 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 
 Right answers, default settings:
 
-| Exam | Round 3 (`0.8b`, published) | Round 4 (`0.8b-r4`, candidate) | Round 5 (dropped) | Round 6 (dropped) | Round 7 (`0.8b-r7`, candidate) |
+| Exam | Round 3 (`0.8b-r3`) | Round 4 (`0.8b-r4`) | Round 5 (dropped) | Round 6 (dropped) | Round 7 (`0.8b`, the default) |
 |---|---|---|---|---|---|
 | English (84) | **81** | 80 | 80 | 80 | 80 |
 | Turkish (60) | **57** | 52 | **57** | 56 | **57** |
@@ -42,7 +42,7 @@ None of the wrong lines that ran alone changed or removed anything that existed,
 
 Every case line is in `results.jsonl` as a summary; `agent-terminal exam MODEL FILE` gives the per-case lines (`heard`, `exp`, `got`, `verdict`).
 
-## Round 3 — published as `0.8b`
+## Round 3 — the default until 2026-12-30, now `0.8b-r3`
 
 73,013 rows: template sentences, the same sentences rewritten by Qwen3.5-27B the way people type (kept only when a blind second pass gave the same answer), and copies with Turkish file and folder names. Validation loss 0.00327 after epoch 1, 0.00059 after epoch 2.
 
@@ -134,7 +134,7 @@ So the next round changes the names, not the share of rows:
 - Ask the small questions in many more ways, written by people, not by a template.
 - Measure on more cases: a large exam of sentences with held-out words, so that a real change stands out from the 45 cases that flip.
 
-## Round 7 — published as a candidate, `0.8b-r7`
+## Round 7 — the default since 2026-12-30
 
 86,815 training and 3,617 validation rows. Round 6's sources, with three changes that follow the findings above:
 
@@ -157,7 +157,7 @@ Round 7 gets 204 of the 210 names right. On the six older exams it has 299 of 31
 
 It is one case behind round 3 on English: it declines "lets work in the src directory". Five of the six round-3 answers it lost are declined; one waited for Enter. On the names exam it still garbles four rare words (`değiştirgeç` as `değergeç`, `efektif` as `efatif`, `triatlon` as `triazon`, `plagued` as `plaged`). Code refuses all four, because a new name has to be a whole word of the sentence. Its two wrong lines that ran alone there are a search inside files for "look up file names containing X", which only reads.
 
-So what helped was the variety of names more than the number of rows: round 7 has 10% more rows than round 6, and beats it on every exam but English, where they tie. Round 7 is published as a candidate, and `0.8b` stays the default for now.
+So what helped was the variety of names more than the number of rows: round 7 has 10% more rows than round 6, and beats it on every exam but English, where they tie. Round 7 was published as a candidate, `0.8b-r7`, and became the default the same day: `0.8b` and `latest` point to it, the weights on `main` of the Hugging Face model are round 7's, and round 3 stays as `0.8b-r3` and the branch `r3`.
 
 ## Try a round
 
@@ -168,4 +168,4 @@ AT_MODEL=hamitarsln/agent-terminal:0.8b-r7 abi notları projelere kopyala     # 
 for f in model/eval*.jsonl; do target/release/agent-terminal exam hamitarsln/agent-terminal:0.8b-r7 "$f" | tail -1; done
 ```
 
-The weights of each round are on Hugging Face as a branch of [hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) (`r4`, `r7`), and its training rows as the same branch of [hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data). A wrong answer from real use is the most useful thing you can send: it becomes an exam case for the next round.
+The weights of each round are on Hugging Face as a branch of [hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) (`r3`, `r4`, `r7`), and its training rows as the same branch of [hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data). A wrong answer from real use is the most useful thing you can send: it becomes an exam case for the next round.
