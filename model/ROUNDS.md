@@ -120,7 +120,7 @@ We sorted every wrong answer of rounds 3 to 6 by its raw model line (the `raw` f
 | rename taslak-v3.txt to draft-final.txt | `draft-final.txt` | `drafts-final.txt` | `drafts`, 70 times |
 | adında fatura geçen dosyaları bul | `fatura` | `atura` | (none: the first piece fell off) |
 
-Names, searched words and wrong entries make up 19 of round 4's 28 misses and 17 of round 6's 27. Code catches most of them: a name has to be a whole word of the sentence, so `Görseller` and `atura` are refused and the line is declined. The ones that pass make something new with a wrong name (`ders-4` for "ders-4 ozet.txt").
+Names, searched words and wrong entries make up 16 of round 4's 28 misses and 18 of round 6's 27. Code catches most of them: a name has to be a whole word of the sentence, so `Görseller` and `atura` are refused and the line is declined. The ones that pass make something new with a wrong name (`ders-4` for "ders-4 ozet.txt").
 
 **2. Small questions are asked in too few ways.** There are 698 different sentences for the date, but nearly all ask for "the time" or "tarih ve saat". "bugün ayın kaçı" never appears, and "neredeyim" appears only as "şu an sistemde neredeyim". So the model answers `none` to "bugün ayın kaçı" and "şu an neredeyim". A few misses come from parts of words: "günlüğü oku" ran `date`, because "gün" is a day.
 
