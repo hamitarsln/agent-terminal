@@ -2,6 +2,8 @@
 
 Type what you want in Turkish or English. A 444 MB model on your computer picks the job, and code builds the command.
 
+![abi make a folder, go back, move a file, copy the invoice to the desktop, refuse rm -rf](docs/demo.gif)
+
 ```
 abi make a folder called photos           →  mkdir -p -- photos
 abi masaüstüne git                        →  cd -- /Users/you/Desktop
@@ -13,13 +15,8 @@ A line that starts with `abi` is a sentence; every other line runs as it always 
 
 ## Install
 
-1. Install [Ollama](https://ollama.com/download), then the model:
-
-   ```sh
-   ollama pull hamitarsln/agent-terminal:0.8b
-   ```
-
-2. Install the program. On macOS and Linux:
+1. Install [Ollama](https://ollama.com/download).
+2. Run one line. On macOS and Linux:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.sh | sh
@@ -31,7 +28,9 @@ A line that starts with `abi` is a sentence; every other line runs as it always 
    irm https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.ps1 | iex
    ```
 
-3. Add one line to your shell's startup file and open a new terminal:
+3. Open a new terminal and type `abi masaüstüne git` or `abi what's in here`.
+
+The line puts the program in `~/.local/bin` (Windows: `%LOCALAPPDATA%\agent-terminal`), adds one line to `~/.zshrc`, `~/.bashrc` or `$PROFILE` once, and pulls the model (444 MB). With `AT_NO_RC=1` it only prints that line, for you to add:
 
 | Shell | File | Line |
 |---|---|---|

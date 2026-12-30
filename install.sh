@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs agent-terminal from the latest release:
 #   curl -fsSL https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.sh | sh
-# Puts the program in ~/.local/bin (or $AT_INSTALL) and says the one line to add to your shell.
+# Puts the program in ~/.local/bin (or $AT_INSTALL), loads it from your shell's startup file (not with AT_NO_RC=1)
+# and, when Ollama is there, pulls the model.
 set -eu
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) t=aarch64-apple-darwin ;;
@@ -14,11 +15,22 @@ dir=${AT_INSTALL:-$HOME/.local/bin}
 mkdir -p "$dir"
 curl -fsSL "https://github.com/hamitarsln/agent-terminal/releases/latest/download/agent-terminal-$t.tar.gz" | tar -xzf - -C "$dir" agent-terminal
 echo "agent-terminal is in $dir"
-case ":$PATH:" in *":$dir:"*) ;; *) echo "  $dir is not on your PATH: add it, or use the full path below" ;; esac
+# One line in the shell's startup file, added once
+add() {
+  if [ -n "${AT_NO_RC:-}" ]; then echo "Add this line to $1: $2"; return; fi
+  if [ -f "$1" ] && grep -q "agent-terminal init" "$1"; then echo "$1 already loads it"; return; fi
+  printf '\n# Agent Terminal\n%s\n' "$2" >> "$1" && echo "Added to $1: $2"
+}
 case "${SHELL##*/}" in
-  zsh) echo "Add this line to ~/.zshrc, then open a new terminal:"; echo "  eval \"\$($dir/agent-terminal init zsh)\"" ;;
-  bash) echo "Add this line to ~/.bashrc, then open a new terminal:"; echo "  eval \"\$($dir/agent-terminal init bash)\"" ;;
+  zsh) add "$HOME/.zshrc" "eval \"\$($dir/agent-terminal init zsh)\"" ;;
+  bash) if [ "$(bash -c 'echo ${BASH_VERSINFO[0]}')" -ge 4 ]; then add "$HOME/.bashrc" "eval \"\$($dir/agent-terminal init bash)\""
+        else echo "Your bash is older than 4 (macOS ships 3.2): use zsh, or a newer bash from Homebrew"; fi ;;
   *) echo "Add to your shell's startup file one of:"; echo "  eval \"\$($dir/agent-terminal init zsh)\"     (zsh)"; echo "  eval \"\$($dir/agent-terminal init bash)\"    (bash 4 or later)" ;;
 esac
-command -v ollama >/dev/null || echo "It needs Ollama: https://ollama.com/download"
-echo "Then its model, 444 MB: ollama pull hamitarsln/agent-terminal:0.8b"
+if command -v ollama >/dev/null; then
+  ollama pull hamitarsln/agent-terminal:0.8b
+  echo "Done. Open a new terminal and try: abi masaüstüne git"
+else
+  echo "It needs Ollama (https://ollama.com/download), then its model, 444 MB: ollama pull hamitarsln/agent-terminal:0.8b"
+  echo "Then open a new terminal and try: abi masaüstüne git"
+fi
