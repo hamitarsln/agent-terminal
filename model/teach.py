@@ -487,6 +487,114 @@ def r5(rnd, names, eng, n=4500):                # round 5 mixed in 4500, round 6
             add(ents, say, f"show | in={d}")
     return [r for r in out if copied_ok(parse(r)[2], parse(r)[1])]
 
+def made_up(rnd, n, tr):
+    """Words nobody has seen, so they cannot be learned by heart: two or three syllables."""
+    c, v = ("bcçdfgğhjklmnprsştvyz", "aeıioöuü") if tr else ("bcdfghjklmnprstvwz", "aeiou")
+    syl = lambda: rnd.choice(c) + rnd.choice(v) + rnd.choice(["", "", rnd.choice(c)])
+    return sorted({"".join(syl() for _ in range(rnd.randint(2, 3))) for _ in range(n)})
+
+def plural_poss(w):                                 # kayıt -> kayıtları, görsel -> görselleri: a new name keeps it
+    v = ([ch for ch in w.lower() if ch in "aıoueiöü"] or ["e"])[-1]
+    return w + ("ları" if v in "aıou" else "leri")
+
+def r7(rnd, names, eng, n=6000):
+    """Round 7: names from thousands of words and made-up ones, so the only way to get a name right is to copy it.
+    A new name is copied exactly as typed, endings and prefixes included (Görselleri, yeni-, -son); an entry that
+    exists is matched even when the sentence adds a case ending to it. And the small questions in people's words."""
+    FOLD = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    cap = lambda w: w[:1].upper() + w[1:]
+    def newname(tr):
+        pool = names if tr else eng; a, b = rnd.sample(pool, 2); y = rnd.choice([2025, 2026, 2027, 2028]); k = rnd.randint(1, 12)
+        forms = [a, f"{a} {b}", f"{cap(a)} {cap(b)}", f"{a}-{b}", f"{a}_{b}", f"{a}-{y}", f"{a} {y}", f"{a}-v{k}", f"{a}{k}"]
+        forms += [f"{a} {plural_poss(b)}", f"{cap(a)} {cap(plural_poss(b))}", plural_poss(a), f"yeni-{a}", f"eski-{a}", f"{a}-son",
+                  f"taslak-{a}", f"{a}-{b}-{y}"] if tr else [f"new-{a}", f"old-{a}", f"{a}-final", f"{a}-draft", f"{a}-{b}-{y}"]
+        nm = rnd.choice(forms)
+        return nm.translate(FOLD) if tr and rnd.random() < .3 else nm
+    def room(tr):
+        ds = [newname(tr) for _ in range(rnd.randint(1, 3))]
+        fs = [newname(tr) + "." + rnd.choice(TEXT + ["pdf", "docx", "xlsx"]) for _ in range(rnd.randint(1, 4))]
+        return ds, fs, sorted({*(d + "/" for d in ds), *fs})
+    pre = lambda: rnd.choice(["", "", "", "abi ", "kanka ", "lütfen ", "bi "])
+    SMALL = {"date": ["ayın kaçındayız", "bugün tarih ne", "bugün hangi gün", "takvimde bugün ne", "bugünün tarihi ne", "tarih ne bugün",
+                      "what's today's date", "what day is it today"],
+             "where": ["hangi klasördeyim şu an", "neredeyim ben", "bulunduğum klasör hangisi", "şimdi hangi dizindeyim",
+                       "hangi klasörün içindeyim", "bu hangi klasör", "where am i right now", "what folder is this"],
+             "whoami": ["kullanıcı adım ne", "kimim ben bu bilgisayarda", "hangi kullanıcıyla girdim", "giriş yaptığım hesap ne",
+                        "who am i logged in as", "what's my user name"]}
+    out = []
+    def add(ents, say, line):
+        ents = list(ents); rnd.shuffle(ents); out.append({"prompt": prompt(ents, " ".join(say.split())), "completion": " " + line + "\n"})
+    for i in range(n):
+        tr = rnd.random() < .7; kind = i % 20; ds, fs, ents = room(tr); d = rnd.choice(ds); x = rnd.choice(fs)
+        if kind < 6:                                            # a new folder
+            nm = newname(tr); place = rnd.choice([".", ".", d, "~/Desktop"]); go = rnd.random() < .35
+            if tr:
+                where = {".": "", d: rnd.choice([f"{d} içinde ", f"{d}{ek(rnd, d, 'de')} "]), "~/Desktop": "masaüstüne "}[place]
+                say = pre() + where + rnd.choice([f"{nm} diye klasör aç", f"{nm} adlı klasör oluştur", f"{nm} adında klasör yap",
+                    f"{nm} isminde klasör yap", f"yeni klasör: {nm}", f"{nm} diye bi klasör açar mısın"]) + \
+                    (rnd.choice([" ve içine gir", " sonra oraya geç", ", içine de gir"]) if go else "")
+            else:
+                where = {".": "", d: f" in {d}", "~/Desktop": " on the desktop"}[place]
+                say = rnd.choice([f"make a folder called {nm}", f"create the folder {nm}", f"new folder named {nm}"]) + where + \
+                    (rnd.choice([" and cd into it", " then go into it"]) if go else "")
+            add(ents, say, f"make-folder | in={place} | name={nm} | go={'yes' if go else 'no'}")
+        elif kind < 9:                                          # a new file
+            nm = newname(tr) + "." + rnd.choice(TEXT); place = rnd.choice([".", ".", d])
+            if tr: say = pre() + (f"{d} içine " if place == d else "") + rnd.choice([f"{nm} diye dosya oluştur", f"{nm} adında dosya aç", f"{nm} dosyası oluştur"])
+            else: say = rnd.choice([f"create a file called {nm}", f"make a new file {nm}", f"touch {nm}"]) + (f" in {d}" if place == d else "")
+            add(ents, say, f"make-file | in={place} | name={nm}")
+        elif kind < 12:                                         # a rename to a new name
+            nm = newname(tr) + "." + x.rsplit(".", 1)[1]
+            say = pre() + rnd.choice([f"{x} adını {nm} yap", f"{x} dosyasını {nm} diye adlandır", f"{x} ismini {nm} yap"]) if tr \
+                else rnd.choice([f"rename {x} to {nm}", f"rename {x} as {nm}"])
+            add(ents, say, f"rename | what={x} | name={nm}")
+        elif kind < 14:                                         # a word to find or search, copied whole
+            w = rnd.choice(names if tr else eng)
+            if kind == 12:
+                say = pre() + rnd.choice([f"adı {w} olan dosyaları bul", f"{w} adlı dosyayı bul"]) if tr else rnd.choice([f"find files named {w}", f"find {w} files"])
+                add(ents, say, f"find | name={w} | in=.")
+            else:
+                say = pre() + rnd.choice([f"{w} kelimesi hangi dosyalarda geçiyor", f"dosyalarda {w} ara"]) if tr else rnd.choice([f"search for {w} in the files", f"grep {w}"])
+                add(ents, say, f"search | text={w} | in=.")
+        elif kind < 18:                                         # an entry that exists, with a case ending in Turkish
+            job = ["go", "copy", "move", "read", "trash"][rnd.randrange(5)]
+            if not tr:
+                say = {"go": f"go to {d}", "copy": f"copy {x} to {d}", "move": f"move {x} into {d}", "read": f"cat {x}", "trash": f"delete {x}"}[job]
+            else:
+                say = pre() + {"go": f"{d}{ek(rnd, d, 'e')} geç", "copy": f"{x}{ek(rnd, x, 'i')} {d}{ek(rnd, d, 'e')} kopyala",
+                               "move": f"{x}{ek(rnd, x, 'i')} {d}{ek(rnd, d, 'e')} taşı", "read": f"{x}{ek(rnd, x, 'i')} oku",
+                               "trash": f"{x}{ek(rnd, x, 'i')} sil"}[job]
+            add(ents, say, {"go": f"go | to={d}", "copy": f"copy | what={x} | to={d}", "move": f"move | what={x} | to={d}",
+                            "read": f"read | what={x}", "trash": f"trash | what={x}"}[job])
+        else:                                                   # a small question
+            job = rnd.choice(list(SMALL)); add(ents, pre() + rnd.choice(SMALL[job]), job)
+    return [r for r in out if copied_ok(parse(r)[2], parse(r)[1])]
+
+def massive(src, out, n_none=2000):
+    """MASSIVE 1.1 tr-TR (Amazon, CC BY 4.0): people's own Turkish for "what time / what day is it" -> date, and
+    requests to a voice assistant that are no job here -> none. Written as rows with a made-up folder list."""
+    import random; rnd = random.Random(17)
+    rows = [json.loads(l) for l in open(src, encoding="utf-8")]
+    OK = {"bugün", "bugünün", "şimdi", "şu an", "şu anki", "bugünkü", "günün", "şuan"}
+    NO = ("değiştir", "ayarla", "çalar", "alarm", "kur ", "dilim", "güneş", "hatırlat", "kaç gün", "kaç saat", "ne zaman", "yarın", "dün")
+    date = sorted({r["utt"] for r in rows if r["intent"] == "datetime_query" and not any(w in r["utt"] for w in NO)
+                   and all(s.split(":")[0].strip(" [") in ("date", "time") and s.split(":")[1].split("]")[0].strip() in OK
+                           for s in r["annot_utt"].split("[")[1:])})
+    date = [d for d in date if d not in {"ben ne kadar geç kaldım", "benim saatim ol", "bugün", "bugün ne var", "saatin var mı", "zaman",
+            "bulunduğum yer için saat şu anda doğru mu", "lütfen beni saat konusunda uyar", "mevcut yerel zamanı ve zaman dililmini ara",
+            "saat zamanı", "mevcut tarih saat grubu hangisi", "halen öğleden sonra mı"} and not d.startswith(("elli ", "yüz "))]   # read one by one
+    SAFE = {"weather", "qa", "general", "news", "recommendation", "transport", "social", "alarm", "music", "takeaway", "cooking", "calendar", "play"}
+    BAD = ("dosya", "klasör", "liste", "not ", "notu", "sil", "kopyala", "taşı", "kaydet", "saat kaç", "tarih")
+    none = sorted({r["utt"] for r in rows if r["scenario"] in SAFE and not any(w in r["utt"] for w in BAD)})
+    none = rnd.sample(none, min(n_none, len(none)))
+    def ents():
+        ds = rnd.sample(TR, rnd.randint(1, 3)); return sorted({*(d + "/" for d in ds), *(w + "." + rnd.choice(TEXT) for w in rnd.sample(TR, 2))})
+    with open(out, "w", encoding="utf-8") as f:
+        for say, line in [(s, "date") for s in date for _ in range(2)] + [(s, "none") for s in none]:
+            e = ents(); rnd.shuffle(e)
+            f.write(json.dumps({"prompt": prompt(e, " ".join(say.split())), "completion": " " + line + "\n"}, ensure_ascii=False) + "\n")
+    print(json.dumps({"date_sentences": len(date), "none_sentences": len(none)}))
+
 def mix(out_dir, seeds, *parts):
     """On the Mac: teacher rows + the template seeds -> train/valid. Any sentence of either exam is dropped, compared
     with Turkish letters folded and case ignored, whatever its folder list."""
@@ -502,12 +610,14 @@ def mix(out_dir, seeds, *parts):
         w = words(s)
         return len(w) >= 3 and any(len(w & e) / len(w | e) >= .75 for e in ex_words if len(e) >= 3)
     seen_in_exam = set().union(*(toks(x["say"] + " " + " ".join(x["entries"])) for x in exam))
-    names = [w for w in TR if not toks(w) & seen_in_exam]       # the exam's own names stay unseen
+    big = lambda f: [w for w in open(here / f, encoding="utf-8").read().split("\n") if w and not w.startswith("#")]
+    import random as _r                                   # round 7: thousands of words and made-up ones, not 146
+    names = [w for w in TR + big("words-tr.txt") + made_up(_r.Random(11), 1500, True) if not toks(w) & seen_in_exam]   # the exam's own names stay unseen
     sys.path.insert(0, str(here)); from gen import WORDS
-    eng = [w for w in WORDS if not toks(w) & seen_in_exam]
+    eng = [w for w in WORDS + big("words-en.txt") + made_up(_r.Random(12), 500, False) if not toks(w) & seen_in_exam]
     rows, seen, dropped, rnd = [], set(), 0, __import__("random").Random(7)
     for f in (seeds, *parts, None):
-        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng, 1500)):
+        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng, 1500) + r7(rnd, names, eng)):
             for r in [r0] + ([turkish_names(r0, rnd, names)] if f not in (seeds, None) else []):   # teacher rows also come back with Turkish names
                 if not r: continue
                 say = parse(r)[1]
@@ -554,10 +664,17 @@ def check():                                       # the pure parts, without a G
             v = f4.get(key)
             if v and v != "." and not v.startswith("~"): assert v in [x.rstrip("/") for x in e4], r   # ~/Desktop is a fixed place
         assert ek(random.Random(0), "proje", "e") in ("'ye", " e") and ek(random.Random(0), "eylül", "i") in ("'ü", "'u", " ü", " u", "")
+    for r in r7(random.Random(5), TR, WORDS, 600):                 # round 7: copied whole, an entry is listed
+        e7, s7, l7 = parse(r); k7, f7 = fields(l7)
+        assert copied_ok(l7, s7), r
+        for key in ("what", "to"):
+            if f7.get(key) and not f7[key].startswith("~"): assert f7[key] in [x.rstrip("/") for x in e7], r
+    assert plural_poss("kayıt") == "kayıtları" and plural_poss("görsel") == "görselleri" and len(made_up(random.Random(1), 50, True)) > 40
     assert "Turkish" in ask_variants(e, s, "none")[1]["content"] and "deneme2" in ask_variants([], "x", "make-folder | in=. | name=deneme2 | go=no")[1]["content"]
     print("ok")
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]: check()
     elif sys.argv[1:2] == ["--mix"]: mix(*sys.argv[2:])
+    elif sys.argv[1:2] == ["--massive"]: massive(*sys.argv[2:])
     else: main(*sys.argv[1:])
