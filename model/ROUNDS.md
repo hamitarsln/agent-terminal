@@ -15,7 +15,7 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 | `eval-tr2.jsonl` | 57 | after round 3, before round 4 | Turkish typed without Turkish letters: going, reading, new and several-word names, "dun sildim", "diski formatla" |
 | `eval-tr3.jsonl` | 51 | after round 4, before round 5 | Turkish with and without its letters, a few English: several-word and hyphenated names, brackets, "dokunma, sadece göster", `~` places |
 | `eval-tr4.jsonl` | 53 | after round 5, before round 6 | Turkish: new several-word and hyphenated names, small questions about the computer, odd names, not a job, "don't X, just show Y" |
-| `eval-names.jsonl` | 210 | after round 6, before round 7 | 150 Turkish and 60 English sentences whose names come from 600 words no round trains on: one or two words, hyphens, years, `-leri`, `yeni-`, with and without Turkish letters |
+| `eval-names.jsonl` | 210 | after round 6, before round 7 | 150 Turkish and 60 English sentences whose names come from about 500 held-out words no round trains on: one or two words, hyphens, years, `-leri`, `yeni-`, with and without Turkish letters |
 
 `teach.py --mix` drops every exam sentence from the training rows, and since round 4 also near copies (word overlap of 0.75 or more) and the names an exam uses.
 
@@ -144,7 +144,7 @@ So the next round changes the names, not the share of rows:
 
 We left [NL2Bash](https://github.com/TellinaTool/nl2bash) out: its sentences are programmers' English, and two thirds of the ones that fit a job here are `find`.
 
-Before its data was made we wrote the names exam (`eval-names.jsonl`, 210 cases). Every name in it is built from 300 Turkish and 300 English words that round 7 never trains on. Rounds 3 and 4 got 172 and 153: round 4's extra rows, built from the same 146 words, had made it worse at names it had never seen. Validation loss 0.00811 after epoch 1, 0.00300 after epoch 2. 53 minutes on one A100.
+Before its data was made we wrote the names exam (`eval-names.jsonl`, 210 cases). Every name in it is built from about 500 held-out Turkish and English words that round 7 never trains on. Rounds 3 and 4 got 172 and 153: round 4's extra rows, built from the same 146 words, had made it worse at names it had never seen. Validation loss 0.00811 after epoch 1, 0.00300 after epoch 2. 53 minutes on one A100.
 
 Round 7 gets 204 of the 210 names right. On the six older exams it has 299 of 315, the best of any round, with 3 wrong lines that ran alone, as many as round 4. Case by case over all eight exams, it fixed 78 of round 3's misses and broke 6; against round 4, it fixed 73 and broke 12.
 

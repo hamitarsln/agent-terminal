@@ -135,7 +135,7 @@ Eight exams in `model/`. Each case is a sentence, the exact files and folders ar
 | `eval-tr2.jsonl` | 57 | Turkish typed without Turkish letters, written before round 4 |
 | `eval-tr3.jsonl` | 51 | Turkish with several-word, hyphenated and bracketed names, written before round 5 |
 | `eval-tr4.jsonl` | 53 | Turkish: new names, small questions about the computer, odd names, written before round 6 |
-| `eval-names.jsonl` | 210 | Turkish and English names built from 600 words no round trains on, written before round 7 |
+| `eval-names.jsonl` | 210 | Turkish and English names built from about 500 held-out words no round trains on, written before round 7 |
 
 Every outcome falls in one of four buckets: **right**; **declined** (nothing runs); **wrong, waited** (a wrong line sat on the prompt for Enter); **wrong, ran** (a wrong line ran by itself).
 
