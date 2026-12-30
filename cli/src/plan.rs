@@ -117,6 +117,57 @@ fn told_not(said: &str) -> bool {
     })
 }
 
+const QUOTES: &[char] = &['\'', '"', '‘', '’', '“', '”', '`'];
+
+/// Words of the sentence as typed, and as a name: without the quotes around them, the punctuation after them and a
+/// Turkish ending after an apostrophe ('work papers' -> work papers, aday'a -> aday, rapor.pdf'i -> rapor.pdf, notes.txt! -> notes.txt).
+fn span_forms(ws: &[String]) -> [Vec<String>; 2] {
+    let mut c = ws.to_vec();
+    if let Some(f) = c.first_mut() { *f = f.trim_start_matches(QUOTES).to_string() }
+    if let Some(l) = c.last_mut() {
+        let mut w = l.trim_end_matches(|x: char| QUOTES.contains(&x) || "!?.,;:".contains(x)).to_string();
+        if let Some(i) = w.rfind(['\'', '’']) {
+            let rest = &w[i + w[i..].chars().next().map_or(1, char::len_utf8)..];
+            if i > 0 && (1..=5).contains(&rest.chars().count()) && rest.chars().all(char::is_alphabetic) { w.truncate(i) }
+        }
+        *l = w.trim_end_matches(QUOTES).to_string();
+    }
+    [ws.to_vec(), c]
+}
+
+/// What the trained model may answer here, as a llama.cpp grammar: a job of the table with its slots, a folder or an
+/// entry that code offered, a new name made of words that stand together in the sentence. Nothing else can be written,
+/// so a name cannot come out garbled. The line ends in a newline, or a model that wants to stop is pushed to go on.
+/// ponytail: spans of up to 8 words.
+pub fn grammar(dirs: &[String], things: &[String], words: &[String]) -> String {
+    let lit = |s: &String| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    let alts = |v: &[String]| { let mut seen = HashSet::new(); v.iter().filter(|x| !x.is_empty() && seen.insert(*x)).map(lit).collect::<Vec<_>>().join(" | ") };
+    let mut spans = vec![];
+    for i in 0..words.len() {
+        for j in i + 1..=words.len().min(i + 8) {
+            for f in span_forms(&words[i..j]) { if f.iter().all(|x| !x.is_empty()) { spans.push(f.join(" ")) } }
+        }
+    }
+    let folders: Vec<String> = [".", "..", "~", "~/Desktop", "~/Documents", "~/Downloads"].iter().map(|x| x.to_string()).chain(dirs.iter().cloned()).collect();
+    let entries: Vec<String> = std::iter::once(".".to_string()).chain(things.iter().cloned()).collect();
+    format!(r#"root ::= " " (
+  "none" | "clear" | "where" | "whoami" | "date" | "back" |
+  "make-folder | in=" folder " | name=" words " | go=" ("yes" | "no") |
+  "make-file | in=" folder " | name=" words |
+  ("go | to=" | "show | in=") folder |
+  ("open" | "trash" | "read" | "zip" | "unzip" | "edit") " | what=" entry |
+  "rename | what=" entry " | name=" words |
+  ("move" | "copy") " | what=" entry " | to=" folder |
+  ("head" | "tail") " | what=" entry (" | n=" [0-9] [0-9]? [0-9]? [0-9]?)? |
+  "search | text=" words (" | in=" folder | " | what=" entry) |
+  "find | name=" words " | in=" folder
+) "\n"
+folder ::= {}
+entry ::= {}
+words ::= {}
+"#, alts(&folders), alts(&entries), alts(&spans))
+}
+
 fn basename(s: &str) -> &str { s.rsplit('/').next().unwrap_or(s) }
 fn dirname(s: &str) -> String {
     match s.rfind('/') { Some(0) => "/".into(), Some(i) => s[..i].into(), None => ".".into() }
@@ -192,7 +243,7 @@ pub fn request(model: &str, here: &str, said: &str) -> Value {
            "prompt": format!("A request was typed in a terminal, in any language, often informal Turkish without Turkish letters. Answer with one line: the job, then its parts.\n{}{PROMPT_REST}{here}\nRequest: {said}\n", table.join("\n"))})
 }
 
-struct Picks { job: String, go: bool, place: String, place_sure: bool, thing: String, span: Option<(usize, usize)> }
+struct Picks { job: String, go: bool, place: String, place_sure: bool, thing: String, span: Option<(usize, usize, usize)> }
 
 /// The model's line back into picks. A pick is sure only if the sentence carries it:
 ///   - the words of a new name count only if they stand together in the sentence;
@@ -216,7 +267,13 @@ fn parse(answer: &str, said: &str, words: &[String]) -> Picks {
     let place = if sure || a.contains_key("to") { named } else { ".".into() };
     let ws: Vec<String> = words.iter().map(|w| fold(w)).collect();
     let ns: Vec<String> = fold(a.get("name").or(a.get("text")).or(a.get("n")).copied().unwrap_or("")).split(' ').filter(|x| !x.is_empty()).map(String::from).collect();
-    let span = if ns.is_empty() || ns.len() > ws.len() { None } else { (0..=ws.len() - ns.len()).find(|&i| ws[i..i + ns.len()] == ns[..]).map(|i| (i + 1, i + ns.len())) };
+    // the words as typed first, then without the quotes, last punctuation and ending around them ('work papers', aday'a)
+    let span = if ns.is_empty() || ns.len() > ws.len() { None } else {
+        (0..ws.len() - ns.len() + 1).find(|&i| ws[i..i + ns.len()] == ns[..]).map(|i| (i + 1, i + ns.len(), 0)).or_else(|| {
+            (0..ws.len() - ns.len() + 1).find(|&i| span_forms(&words[i..i + ns.len()])[1].iter().map(|x| fold(x)).eq(ns.iter().cloned()))
+                .map(|i| (i + 1, i + ns.len(), 1))
+        })
+    };
     Picks {
         job: f[0].into(),
         go: a.get("go") == Some(&"yes"),
@@ -291,7 +348,9 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
     let said = words.join(" ");
     out.asked = true;
     let t0 = Instant::now();
-    let answer = match ask(&request(&ctx.model, &here, &said)) {
+    let mut req = request(&ctx.model, &here, &said);
+    if req["raw"] == true { req["grammar"] = grammar(&dirs, &things, &words).into() }   // the trained model, where the engine takes one
+    let answer = match ask(&req) {
         Ok(a) => a,
         Err(e) => { out.refused = Some(format!("the model did not answer{e}")); return out }
     };
@@ -330,8 +389,8 @@ pub fn plan(sentence: &str, ctx: &Ctx, ask: &mut dyn FnMut(&Value) -> Result<Str
     thing = ctx.expand(&thing);   // a quoted ~ is not the home folder
     if thing.starts_with('-') { thing = format!("./{thing}") }   // never read as an option
     let (mut name, mut text, mut said_name) = (String::new(), String::new(), String::new());
-    if let Some((lo, hi)) = p.span {
-        let span = &words[lo - 1..hi];
+    if let Some((lo, hi, form)) = p.span {
+        let span = &span_forms(&words[lo - 1..hi])[form];
         let joined = span.join(" ");
         let quoted = joined.chars().count() > 1 && (joined.starts_with('"') && joined.ends_with('"') || joined.starts_with('\'') && joined.ends_with('\''));
         let inner = if quoted { joined[1..joined.len() - 1].to_string() } else { joined.clone() };
@@ -546,6 +605,20 @@ mod tests {
         std::fs::write(d.join("notes/todo.txt"), "hi\n").unwrap();
         std::env::set_current_dir(&d).unwrap();
         (g, d)
+    }
+
+    #[test]
+    fn names_without_quotes_and_endings() {
+        let w = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(span_forms(&w("'work papers'"))[1], w("work papers"));
+        assert_eq!(span_forms(&w("'aday'a"))[1], w("aday"));
+        assert_eq!(span_forms(&w("rapor.pdf'i"))[1], w("rapor.pdf"));
+        assert_eq!(span_forms(&w("project.yaml!"))[1], w("project.yaml"));
+        assert_eq!(span_forms(&w("(taslak)"))[1], w("(taslak)"));
+        let p = parse(" make-folder | in=. | name=work papers | go=no", "new folder 'work papers' here", &w("new folder 'work papers' here"));
+        assert_eq!(p.span, Some((3, 4, 1)));
+        let g = grammar(&["okul".into()], &["okul".into(), "a\"b.txt".into()], &w("okul'a git"));
+        assert!(g.contains(r#""a\"b.txt""#) && g.contains(r#""okul""#) && g.contains(r#"words ::= "okul'a" | "okul" | "okul'a git""#), "{g}");
     }
 
     #[test]

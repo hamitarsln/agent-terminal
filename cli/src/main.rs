@@ -60,7 +60,18 @@ fn ollama(url: &str) -> impl FnMut(&Value) -> Result<String, String> + '_ {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).proxy(None).build().into();
     move |req: &Value| {
         if let Ok(a) = std::env::var("AT_ANSWER") { return Ok(a) }
-        let mut r = agent.post(&format!("{url}/api/generate")).send_json(req).map_err(|e| format!(" ({e})"))?;
+        // ponytail: llama.cpp's server, to measure the grammar; a built-in engine is to replace it
+        if let Ok(l) = std::env::var("AT_LLAMA") {
+            let o = &req["options"];
+            let mut body = json!({"prompt": req["prompt"], "n_predict": o["num_predict"], "temperature": 0, "stop": o["stop"], "cache_prompt": true});
+            if std::env::var("AT_GRAMMAR").as_deref() != Ok("0") && req["grammar"].is_string() { body["grammar"] = req["grammar"].clone() }
+            let mut r = agent.post(&format!("{}/completion", l.trim_end_matches('/'))).send_json(&body).map_err(|e| format!(" ({e})"))?;
+            let v: Value = r.body_mut().read_json().map_err(|e| format!(" ({e})"))?;
+            return v["content"].as_str().map(String::from).ok_or_else(|| format!(" ({})", v["error"]));
+        }
+        let mut req = req.clone();
+        if let Some(o) = req.as_object_mut() { o.remove("grammar"); }
+        let mut r = agent.post(&format!("{url}/api/generate")).send_json(&req).map_err(|e| format!(" ({e})"))?;
         let v: Value = r.body_mut().read_json().map_err(|e| format!(" ({e})"))?;
         v["response"].as_str().map(String::from).ok_or_else(|| format!(" ({})", v["error"].as_str().unwrap_or("no response")))
     }
