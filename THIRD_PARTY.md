@@ -34,3 +34,9 @@ The programs are built from the crates listed in `Cargo.lock` and `app/src-tauri
 ## The model
 
 The model `agent-terminal` is [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) (Apache License 2.0, by the Qwen team) with a LoRA trained for this terminal and merged in. Part of its training data are answers written by [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B-GPTQ-Int4) (Apache License 2.0). How it was trained is in `model/`.
+
+## Word lists and sentences in the training data
+
+- `model/words-tr.txt` is a selection of words from the `master-dictionary.dict` of [Zemberek-NLP](https://github.com/ahmetaa/zemberek-nlp), Copyright 2018 Ahmet A. Akın, Mehmet D. Akın, under the Apache License 2.0 (the same license as this repository, in `LICENSE`).
+- `model/words-en.txt` is a selection of words from Webster's Second International Dictionary (1934), in the public domain, as shipped in `/usr/share/dict/words` on macOS.
+- From round 7 on, the training rows include Turkish sentences from [MASSIVE 1.1](https://github.com/alexa/massive) (FitzGerald et al., 2022, "MASSIVE: A 1M-Example Multilingual Natural Language Understanding Dataset with 51 Typologically-Diverse Languages"), Copyright Amazon.com Inc. or its affiliates, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `massive()` in `model/teach.py` picks them; they are labelled `date` or `none`, and given a made-up list of files.
