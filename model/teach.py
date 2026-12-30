@@ -570,6 +570,181 @@ def r7(rnd, names, eng, n=6000):
             job = rnd.choice(list(SMALL)); add(ents, pre() + rnd.choice(SMALL[job]), job)
     return [r for r in out if copied_ok(parse(r)[2], parse(r)[1])]
 
+def r8(rnd, names, eng, n=6000):
+    """Round 8: what 3000 new sentences by six writers showed the 0.8B getting wrong. One level up and home in people's
+    words; jobs it declined in everyday Turkish and English (edit, open, delete, zip, the date, where am I); a thing named
+    by part of its name, for jobs that always wait; requests that are no job (how-to questions, the past, negation,
+    jobs we do not have, a folder that is not there); go=yes only when said; requests with no verb; names with filler
+    words around them; find by name versus search inside."""
+    FOLD = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    out, C = [], rnd.choice
+    def add(ents, say, line, loose=False):
+        ents = list(ents); rnd.shuffle(ents); say = " ".join(say.split())
+        if loose or copied_ok(line, say): out.append({"prompt": prompt(ents, say), "completion": " " + line + "\n"})
+    def room(tr, exts=None):
+        pool = names if tr else eng; ds = rnd.sample(pool, rnd.randint(1, 3)); fs = []
+        for _ in range(rnd.randint(2, 4)):
+            a, b = rnd.sample(pool, 2)
+            fs.append(C([a, a, f"{a} {b}", f"{a}_{b}", f"{a}-{b}"]) + "." + C(exts or TEXT + ["pdf", "docx", "png", "mp3"]))
+        return ds, fs, sorted({*(d + "/" for d in ds), *fs})
+    stem = lambda x: x.rsplit(".", 1)[0]
+    def ref(tr, x, case):                                    # an entry as typed: whole, without its extension, with an ending
+        w = C([x, stem(x), stem(x)])
+        return w + ek(rnd, w, case) if tr else C([x, stem(x), f"the {stem(x)} file"])
+    def newname(tr):
+        pool = names if tr else eng; k = rnd.choice([1, 2, 2, 3]); w = rnd.sample(pool, k)
+        return " ".join(C([x, x[:1].upper() + x[1:]]) for x in w)
+    pre = lambda tr: C(["", "", "", "abi ", "kanka ", "lütfen ", "bi ", "ya "]) if tr else C(["", "", "", "please ", "hey "])
+    flat = lambda tr, s: s.translate(FOLD) if tr and rnd.random() < .3 else s      # only for lines that copy no words
+    UP = {"to": ["bir üst klasöre", "üst klasöre", "bir üste", "yukarıdaki klasöre", "bir üst dizine"],
+          "in": ["bir üst klasörde", "üst klasörde", "bir yukarıda", "yukarıdaki klasörde", "bir üst dizinde"],
+          "obj": ["bir üst klasörü", "üst klasörü", "yukarıdaki klasörü", "üst dizini"],
+          "en_to": ["one level up", "to the folder above", "up one folder", "into the parent folder"],
+          "en_in": ["one level up", "in the folder above", "in the parent folder", "in the directory above"],
+          "en": ["the folder above", "the parent folder", "the folder above this one", "the directory one level up"]}
+    HOME = {"to": ["ana klasöre", "ana dizine", "ev dizinine", "home'a", "ev klasörüme", "home dizinine"],
+            "in": ["ana klasörde", "ana dizinde", "ev dizininde", "home dizininde", "ev klasörümde"],
+            "obj": ["ana klasörü", "ana dizini", "ev dizinimi", "home dizinini", "home klasörünü"],
+            "en_to": ["to my home folder", "into the home directory", "to home"],
+            "en_in": ["in my home folder", "in the home directory", "in my home directory"],
+            "en": ["my home folder", "the home directory", "my home directory", "home"]}
+    SMALL = {"date": ["hangi gündeyiz", "kaç yılındayız", "bugün ayın kaçı", "saat kaç", "vakit ne oldu", "ayın kaçındayız",
+                      "hangi tarihteyiz", "tarihi göster", "saat kaç oldu ya", "bugün günlerden ne", "bugün ne günü",
+                      "what time is it", "what's the date today", "what year is it", "is it monday today", "time please"],
+             "where": ["nerdeyim", "neredeyim söylesene", "bu neresi", "bu neresi ya", "çalışma dizinim ne", "hangi klasördeyim",
+                       "yerimi söyle", "şu an nerede çalışıyorum", "nerde olduğumu söyler misin", "burası neresi", "nerdeyim ben kayboldum",
+                       "where am i", "which folder am i in", "what's the current path", "print the working directory"],
+             "clear": ["ekranı temizle", "ortalık çok karışık, ekranı temizler misin", "her yer yazı oldu temizle", "terminali temizle",
+                       "ekranı sil temizle", "clear the screen", "wipe the screen", "clean up this mess on the screen"],
+             "back": ["geri dön", "önceki klasöre dön", "bir önceki yere dön", "geldiğim yere dön", "go back", "back to where i was",
+                      "take me back to the last folder"]}
+    VERB = {"edit": (["{x} düzenle", "{x} düzenlemek için aç", "{xde} düzeltme yapıcam", "{xe} bir şey ekleyeceğim, aç",
+                      "{xde} bir yer yanlış, düzenle", "{xi} değiştirecem", "{xde} tutarı güncelleyeceğim", "{xi} düzenleyeyim aç"],
+                     ["edit {x}", "i need to change something in {x}", "fix a line in {x}", "let me update {x}",
+                      "open {x} so i can edit it", "i want to add a line to {x}"]),
+            "open": (["{xi} aç", "{xi} bi açıver", "{xi} aç bakayım", "{xi} açar mısın", "{xi} açsana"],
+                     ["open {x}", "bring up {x}", "double click {x}", "pull up {x}", "open up {x} for me"]),
+            "trash": (["{xi} sil gitsin", "{xi} kaldır", "{xi} kaldır ortadan", "{xi} çöpe at", "{x} gereksiz, sil", "{xi} silebiliriz",
+                       "{xi} sil artık"], ["get rid of {x}", "bin {x}", "delete {x}, we don't need it", "throw {x} in the trash"]),
+            "zip": (["{xi} ziplermisin", "{xi} zipler misin", "{xi} sıkıştır", "{xi} arşivle", "{xi} zipleyiver"],
+                    ["zip up {x}", "compress {x} for me", "make a zip of {x}"]),
+            "read": (["{xi} oku", "{x} dosyasının içini göster", "{xde} ne yazıyor", "{x} dosyasında ne var"],
+                     ["what does {x} say", "show me the text of {x}", "read {x} out"])}
+    for i in range(n):
+        tr = rnd.random() < .65; kind = i % 40; ds, fs, ents = room(tr); d = C(ds); x = C(fs); p = C(["..", "..", "..", "~", "~"])
+        P = UP if p == ".." else HOME
+        if kind < 5:                                            # one level up, or home
+            job = C(["go", "go", "show", "show", "make-folder", "make-file", "find", "move", "copy"])
+            if job == "go":
+                say = C([f"{C(P['to'])} {C(['çık', 'geç', 'git', 'dön'])}"]) if tr else C([f"go {C(P['en_to'])}", f"take me {C(P['en_to'])}"] +
+                      (["go up one folder", "go one level up", "cd up a level"] if p == ".." else ["go home", "take me home"]))
+                add(ents, pre(tr) + flat(tr, say), f"go | to={p}")
+            elif job == "show":
+                say = C([f"{C(P['in'])} neler var", f"{C(P['in'])} ne var", f"{C(P['obj'])} listele", f"{C(P['obj'])} göster"]) if tr \
+                      else C([f"what's in {C(P['en'])}", f"list {C(P['en'])}", f"show me {C(P['en'])}"])
+                add(ents, pre(tr) + flat(tr, say), f"show | in={p}")
+            elif job in ("make-folder", "make-file"):
+                nm = newname(tr) + ("" if job == "make-folder" else "." + C(TEXT))
+                thing = "klasör" if job == "make-folder" else "dosya"
+                say = f"{C(P['in'])} {nm} {C(['adında', 'diye', 'isimli'])} {thing} {C(['aç', 'oluştur', 'yap'])}" if tr else \
+                      f"make a {'folder' if job == 'make-folder' else 'file'} {C(P['en_in'])} called {nm}"
+                add(ents, pre(tr) + say, f"make-folder | in={p} | name={nm} | go=no" if job == "make-folder" else f"make-file | in={p} | name={nm}")
+            elif job == "find":
+                w = C(names if tr else eng)
+                say = f"{C(P['in'])} {w} {C(['isimli', 'adlı'])} dosyaları {C(['bul', 'ara'])}" if tr else f"find files named {w} {C(P['en_in'])}"
+                add(ents, pre(tr) + say, f"find | name={w} | in={p}")
+            else:
+                say = f"{ref(tr, x, 'i')} {C(P['to'])} {'taşı' if job == 'move' else 'kopyala'}" if tr else f"{job} {x} {C(P['en_to'])}"
+                add(ents, pre(tr) + flat(tr, say), f"{job} | what={x} | to={p}")
+        elif kind < 19:                                         # jobs it declined, in everyday words
+            job = C(["edit", "edit", "open", "open", "trash", "trash", "zip", "read", "date", "where", "clear", "back", "head", "tail", "show"])
+            if job in SMALL:
+                add(ents, pre(tr) + flat(tr, C(SMALL[job])), job); continue
+            if job == "show":
+                say = C([f"{d}{ek(rnd, d, 'de')} ne var", f"{d} klasöründe neler var", f"{d} içinde hangi dosyalar var"]) if tr else \
+                      C([f"what's in {d}", f"what's inside the {d} folder", f"which files are in {d}"])
+                add(ents, pre(tr) + flat(tr, say), f"show | in={d}"); continue
+            if job in ("edit", "read", "head", "tail"):
+                text = [f for f in fs if f.rsplit(".", 1)[1] in TEXT]
+                if not text: continue
+                x = C(text)
+            if job in ("head", "tail"):
+                k = C(["", "", str(rnd.randint(3, 30))]); first = job == "head"
+                say = f"{C([x, stem(x)])} dosyasının {'ilk' if first else 'son'} {(k + ' ') if k else ''}satırları" if tr else \
+                      f"{'first' if first else 'last'} {(k + ' ') if k else ''}lines of {x}"
+                add(ents, pre(tr) + say, f"{job} | what={x}" + (f" | n={k}" if k else "")); continue
+            if job == "zip" and rnd.random() < .5: x = d
+            if job == "open" and rnd.random() < .3:
+                x = C(fs); fs[fs.index(x)] = x = stem(x) + "." + C(["mp3", "m4a", "pdf", "mp4", "pptx"]); ents = sorted({*(e + "/" for e in ds), *fs})
+            loose = job in ("open", "trash", "edit") and rnd.random() < .25
+            if loose:                                           # named by one word of a longer name: these jobs always wait for Enter
+                pool = names if tr else eng; a, b = rnd.sample(pool, 2)
+                if any(fold(a) in fold(e) for e in ents): continue
+                x = C([f"{b}_{a}", f"{a}_{b}", f"{b} {a}", f"{a}-v2"]) + "." + C(TEXT + ["pdf", "docx"]); ents.append(x); w = a
+            tmpl = C(VERB[job][0 if tr else 1])
+            base = w if loose else C([x, stem(x)])
+            forms = {k: base + (ek(rnd, base, c) if tr and c else "") for k, c in (("x", ""), ("xi", "i"), ("xe", "e"), ("xde", "de"))}
+            if not tr and loose: forms["x"] = "the " + w
+            add(ents, pre(tr) + tmpl.format(**forms), f"{job} | what={x}", loose)
+        elif kind < 25:                                         # no job: how-to, the past, negation, jobs we do not have, a folder that is not there
+            pool = names if tr else eng; z = C([w for w in pool if not any(fold(w) in fold(e) for e in ents)][:50] or ["xyzzy"])
+            TRN = [f"{d} klasörüne nasıl girerim", f"{x} nasıl silinir", "nasıl zip yapılır", "dosyanın ilk satırlarını nasıl görürüm",
+                   f"dün {ref(tr, x, 'i')} sildim", f"{d} klasörünü az önce açtım", f"{ref(tr, x, 'i')} geçen hafta taşıdım", f"{x} dosyasını ben oluşturdum",
+                   "tarihi söyleme biliyorum", "zipleme boşver", f"{ref(tr, x, 'i')} silme", f"{d}{ek(rnd, d, 'e')} girme", f"{ref(tr, x, 'e')} dokunma",
+                   f"{ref(tr, x, 'i')} yazdır", f"{ref(tr, x, 'i')} pdf'e çevir", f"{ref(tr, x, 'i')} İngilizceye çevir", f"{x} içindeki kelimeleri say",
+                   "şifremi göster", "oturumu kapat", "ekranı kilitle", "yazıları büyüt", "annemi ara", "yeni kullanıcı oluştur",
+                   f"{ref(tr, x, 'i')} özetle", "tarayıcı geçmişini temizle", "bana bir site yap", f"{z} klasörüne gir", f"{z} klasöründe neler var",
+                   f"{z} dosyasını sil", f"{z} dosyasını aç", "bugün nasılsın", "sağ ol kanka", "saate baktım sadece"]
+            ENN = [f"how can i go to {d}", f"how do i delete {x}", "how would i get back to the previous folder", "how do i see the first lines of a file",
+                   f"i zipped {d} on tuesday", f"i created {x} this morning", f"i already moved {x}", f"i deleted {x} yesterday",
+                   "don't tell me the date, i know it", f"do not open {x}", f"never mind, don't delete {x}", f"leave {d} alone",
+                   f"print {x}", f"convert {x} to pdf", f"translate {x} into french", f"transcribe {x}", f"count the words in {x}",
+                   f"sort the lines in {x}", f"replace the old name with the new one in {x}", "clear my browser history", "what's my password",
+                   "log me out", "lock the screen", "make the text bigger", "call the plumber", "make me a website", "create a new user",
+                   f"summarise {x} for me", f"go into the {z} folder", f"what's inside the {z} folder", f"delete {z}.pdf", f"open {z}",
+                   "how's your day", "thanks, that's all", "i was just looking at the time, nothing else"]
+            add(ents, pre(tr) + C(TRN if tr else ENN), "none")
+        elif kind < 29:                                         # go=yes only when the sentence says to go in
+            nm = newname(tr); go = rnd.random() < .4; place = C([d, d, "."])
+            if tr:
+                where = "" if place == "." else C([f"{d} içinde ", f"{d}{ek(rnd, d, 'de')} ", f"{d} klasörünün içine "])
+                say = where + f"{nm} {C(['adında', 'diye', 'isimli'])} klasör {C(['aç', 'oluştur', 'yap', 'açar mısın'])}" + \
+                      (C([" ve içine gir", " sonra içine geç", ", içine de gir", " oraya da gir"]) if go else "")
+            else:
+                say = f"create a folder called {nm}" + ("" if place == "." else C([f" inside the {d} folder", f" in {d}", f" under {d}"])) + \
+                      (C([" and go into it", " then cd into it", " and take me there"]) if go else "")
+            add(ents, pre(tr) + say, f"make-folder | in={place} | name={nm} | go={'yes' if go else 'no'}")
+        elif kind < 32:                                         # no verb at all
+            nm = newname(tr); f_ = rnd.random() < .5; nmx = nm + ("." + C(TEXT) if f_ and rnd.random() < .6 else ""); place = C([d, "."])
+            if tr:
+                say = (f"{d} içine " if place == d else "") + f"{nmx} {C(['diye', 'adında', 'isimli'])} {'bir dosya' if f_ else 'bir klasör'} {C(['lütfen', 'rica etsem', ''])}"
+            else:
+                say = f"{'a file' if f_ else 'a folder'} called {nmx}" + (f" in {d}" if place == d else "") + C([" please", "", " thanks"])
+            add(ents, say, f"make-file | in={place} | name={nmx}" if f_ else f"make-folder | in={place} | name={nmx} | go=no")
+        elif kind < 37:                                         # a new name with filler words around it
+            nm = newname(tr); f_ = rnd.random() < .3; nmx = nm + ("." + C(TEXT) if f_ else "")
+            if tr:
+                say = C([f"klasör adı {nm}", f"şuraya {nm} diye klasör aç", f"bi klasör aç adı {nm} olsun", f"yeni klasör lazım, adı {nm}",
+                         f"bi klasör aç adını {nm} koy", f"{nm} isimli klasör açsana şuraya"]) if not f_ else \
+                      C([f"şuraya {nmx} diye dosya aç", f"bi dosya oluştur adı {nmx} olsun", f"dosya adı {nmx}, oluştur"])
+            else:
+                say = C([f"make a folder caled {nm}", f"creat a folder called {nm} pls", f"make a folder, call it {nm}",
+                         f"new folder, name it {nm}", f"folder name: {nm}, create it"]) if not f_ else \
+                      C([f"{nmx}, make it", f"new file: {nmx} please", f"make a file caled {nmx}"])
+            add(ents, pre(tr) + say, f"make-file | in=. | name={nmx}" if f_ else f"make-folder | in=. | name={nm} | go=no")
+        else:                                                   # find by name, or search inside
+            w = C(names if tr else eng); byname = rnd.random() < .5; place = C([".", ".", d])
+            loc = "" if place == "." else (f"{d} içinde " if tr else f" in {d}")
+            if byname:
+                say = loc + C([f"{w} isimli dosyaları ara", f"{w} adlı dosyayı bul", f"{w} isimli klasörü bul"]) if tr else \
+                      C([f"look for a folder called {w}", f"find the file named {w}", f"where is the thing called {w}"]) + loc
+                add(ents, pre(tr) + say, f"find | name={w} | in={place}")
+            else:
+                say = loc + C([f"{w} yazan yerleri bul", f"{w} geçen dosyaları bul", f"{w} kelimesi geçen dosyaları ara"]) if tr else \
+                      C([f"find where it says {w}", f"which files mention {w}", f"search the text for {w}"]) + loc
+                add(ents, pre(tr) + say, f"search | text={w} | in={place}")
+    return out
+
 def massive(src, out, n_none=2000):
     """MASSIVE 1.1 tr-TR (Amazon, CC BY 4.0): people's own Turkish for "what time / what day is it" -> date, and
     requests to a voice assistant that are no job here -> none. Written as rows with a made-up folder list."""
@@ -601,6 +776,8 @@ def mix(out_dir, seeds, *parts):
     from pathlib import Path
     here = Path(__file__).parent
     exam = [json.loads(l) for f in sorted(here.glob("eval*.jsonl")) for l in open(f)]   # every exam, the hard one too
+    import os                                            # HOLD=a.jsonl:b.jsonl: more sets kept out the same way (a dev set)
+    exam += [json.loads(l) for f in filter(None, os.environ.get("HOLD", "").split(":")) for l in open(f)]
     toks = lambda s: {t for t in re.split(r"[ /._'-]+", fold(s).lower()) if len(t) >= 3}
     norm = lambda s: " ".join(re.findall(r"\w+", fold(s)))
     held = {norm(x["say"]) for x in exam}
@@ -617,7 +794,7 @@ def mix(out_dir, seeds, *parts):
     eng = [w for w in WORDS + big("words-en.txt") + made_up(_r.Random(12), 500, False) if not toks(w) & seen_in_exam]
     rows, seen, dropped, rnd = [], set(), 0, __import__("random").Random(7)
     for f in (seeds, *parts, None):
-        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng, 1500) + r7(rnd, names, eng)):
+        for r0 in (map(json.loads, open(f)) if f else paths(rnd, names, 1500) + r3(rnd, names, eng) + r4(rnd, names, eng) + r5(rnd, names, eng, 1500) + r7(rnd, names, eng) + r8(rnd, names, eng)):
             for r in [r0] + ([turkish_names(r0, rnd, names)] if f not in (seeds, None) else []):   # teacher rows also come back with Turkish names
                 if not r: continue
                 say = parse(r)[1]
@@ -669,6 +846,14 @@ def check():                                       # the pure parts, without a G
         assert copied_ok(l7, s7), r
         for key in ("what", "to"):
             if f7.get(key) and not f7[key].startswith("~"): assert f7[key] in [x.rstrip("/") for x in e7], r
+    rows8 = r8(random.Random(6), TR, WORDS, 2000)               # round 8: copied values in the sentence, up and home said in words
+    assert len(rows8) > 1600, len(rows8)
+    for r in rows8:
+        e8, s8, l8 = parse(r); k8, f8 = fields(l8)
+        if f8.get("to") == ".." or f8.get("in") == "..": assert any(w in fold(s8) for w in ("ust", "yukari", "above", "up", "parent")), r
+        if "~" in (f8.get("to"), f8.get("in")): assert any(w in fold(s8) for w in ("ana ", "ev ", "home")), r
+        for key in ("name", "text", "n"): assert key not in f8 or f8[key] in s8, r
+        if k8 == "make-folder" and f8["go"] == "yes": assert any(w in fold(s8) for w in ("gir", "gec", "into", "there")), r
     assert plural_poss("kayıt") == "kayıtları" and plural_poss("görsel") == "görselleri" and len(made_up(random.Random(1), 50, True)) > 40
     assert "Turkish" in ask_variants(e, s, "none")[1]["content"] and "deneme2" in ask_variants([], "x", "make-folder | in=. | name=deneme2 | go=no")[1]["content"]
     print("ok")

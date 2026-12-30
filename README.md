@@ -111,14 +111,15 @@ Eight exams in `model/`, 578 cases. Each case is a sentence, the files and folde
 
 | Model | Size | English (84) | Turkish (60) | Paths (24) | Hard (39) | Median answer |
 |---|---|---|---|---|---|---|
-| agent-terminal:0.8b, round 7, the default | 444 MB | 80 | 57 | 24 | 36 | 68–122 ms |
+| agent-terminal:0.8b, round 8, the default | 444 MB | 82 | 58 | 24 | 37 | 123–209 ms |
+| agent-terminal:0.8b-r7, round 7 | 444 MB | 80 | 57 | 24 | 36 | 74–175 ms |
 | agent-terminal:0.8b-r3, round 3 | 444 MB | 81 | 57 | 24 | 26 | 112–187 ms |
 | qwen3.5:4b | 4.0 GB | 77 | 49 | 20 | 32 | 918–1283 ms |
 | qwen2.5:1.5b | 986 MB | 61 | 43 | 20 | 22 | 300–628 ms |
 
-With the model inside the program, the grammar limiting its answer, all eight exams give 563 of 578 (round 7 through Ollama: 554), in about half a second a sentence (medians 385–925 ms): each sentence loads the model again, with no server between them. The cases it changed are in [`model/ROUNDS.md`](model/ROUNDS.md#answers-limited-by-a-grammar-llamacpp).
+With the model inside the program, the grammar limiting its answer, all eight exams give 565 of 578 (round 8 through Ollama: 563), in about half a second a sentence (medians 385–925 ms): each sentence loads the model again, with no server between them. The cases it changed are in [`model/ROUNDS.md`](model/ROUNDS.md#answers-limited-by-a-grammar-llamacpp).
 
-On the four exams written later (371 cases), round 7 gets 357 right and round 3 gets 294. Round 7 builds its training names from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying. It is one case behind round 3 on English and ahead or equal everywhere else. Since 2026-12-30 it is the default: `0.8b` and `latest` point to it, and round 3 stays as `0.8b-r3`. Every round, with the cases it fixed and broke: [`model/ROUNDS.md`](model/ROUNDS.md).
+Rounds 8 and 7 were timed back to back on a busy machine, the other rows on an idle one (round 7 alone: 68–122 ms); the two are the same size and build. On the four exams written later (371 cases), round 8 gets 362 right, round 7 357 and round 3 294. Round 7 built its training names from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying; round 8 added rows for the kinds of error a separate dev set of 3,000 cases showed, and through Ollama runs fewer wrong lines by itself (2 against 5 of 578; inside the program 5 each). Since the evening of 2026-12-30 it is the default: `0.8b` and `latest` point to it, and rounds 7 and 3 stay as `0.8b-r7` and `0.8b-r3`. Every round, with the cases it fixed and broke: [`model/ROUNDS.md`](model/ROUNDS.md).
 
 ### What the checks are worth
 
@@ -161,9 +162,10 @@ Each case line carries the model's answer (`heard`), the right command (`exp`), 
 | [`agent-terminal-0.8b-Q4_K_M.gguf`](https://huggingface.co/hamitta/agent-terminal-0.8b/blob/main/agent-terminal-0.8b-Q4_K_M.gguf) | The 4-bit GGUF the program fetches, 541 MB; llama.cpp and LM Studio read it too |
 | [ollama.com/hamitarsln/agent-terminal](https://ollama.com/hamitarsln/agent-terminal) | The 4-bit Ollama build, 444 MB, for Windows and the app |
 | [huggingface.co/hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) | The merged weights in bf16, for transformers, fine-tuning and other runtimes |
+| `hamitarsln/agent-terminal:0.8b-r7`, branch `r7` on Hugging Face | Round 7, the default on 2026-12-30 |
 | `hamitarsln/agent-terminal:0.8b-r3`, branch `r3` on Hugging Face | Round 3, the default until 2026-12-30 |
 | `hamitarsln/agent-terminal:0.8b-r4`, branch `r4` on Hugging Face | Round 4, a candidate that was not taken; every round is in [`model/ROUNDS.md`](model/ROUNDS.md) |
-| [huggingface.co/datasets/hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data) | The training rows of round 3 (rounds 4 and 7 on branches `r4` and `r7`) and the exams |
+| [huggingface.co/datasets/hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data) | The training rows of round 3 (rounds 4, 7 and 8 on branches `r4`, `r7` and `r8`) and the exams |
 
 How it is trained: `model/gen.py` writes template sentences, `teach.py` has a 27B model rewrite them the way people type, and `train_gpu.py` trains on one GPU.
 

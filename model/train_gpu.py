@@ -13,9 +13,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedul
 ap = argparse.ArgumentParser()
 ap.add_argument("base"); ap.add_argument("data"); ap.add_argument("out")
 ap.add_argument("--mode", choices=["full", "lora"], required=True); ap.add_argument("--lr", type=float, required=True)
-ap.add_argument("--epochs", type=int, default=3); ap.add_argument("--batch", type=int, default=32); ap.add_argument("--rank", type=int, default=32)
+ap.add_argument("--seed", type=int, default=0); ap.add_argument("--epochs", type=int, default=3); ap.add_argument("--batch", type=int, default=32); ap.add_argument("--rank", type=int, default=32)
 a = ap.parse_args(); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-torch.manual_seed(0); rnd = random.Random(0); dev = os.environ.get("DEV", "cuda")   # DEV=cpu: a dry run of the code paths
+torch.manual_seed(a.seed); rnd = random.Random(a.seed); dev = os.environ.get("DEV", "cuda")   # DEV=cpu: a dry run of the code paths
 
 tok = AutoTokenizer.from_pretrained(a.base)
 def encode(r):                                     # prompt and answer apart, as the terminal sends the prompt alone
@@ -83,7 +83,7 @@ def answer(rows):
             g = model.generate(**enc, max_new_tokens=48, do_sample=False, pad_token_id=tok.pad_token_id)
         got += [tok.decode(x[enc["input_ids"].shape[1]:], skip_special_tokens=True).split("\n")[0].strip() for x in g]
     return got
-summary = {"base": a.base, "mode": a.mode, "lr": a.lr, "rank": a.rank if a.mode == "lora" else None, "train_rows": len(train), "epochs": log}
+summary = {"base": a.base, "seed": a.seed, "mode": a.mode, "lr": a.lr, "rank": a.rank if a.mode == "lora" else None, "train_rows": len(train), "epochs": log}
 for name in ("eval.jsonl", "eval-tr.jsonl"):
     if not (Path(a.data) / name).exists(): print("no", name, "- exam skipped", flush=True); continue   # a missing exam never loses the trained model
     rows = [json.loads(l) for l in open(Path(a.data) / name)]

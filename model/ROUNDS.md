@@ -23,22 +23,22 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 
 Right answers, default settings:
 
-| Exam | Round 3 (`0.8b-r3`) | Round 4 (`0.8b-r4`) | Round 5 (dropped) | Round 6 (dropped) | Round 7 (`0.8b`, the default) |
-|---|---|---|---|---|---|
-| English (84) | **81** | 80 | 80 | 80 | 80 |
-| Turkish (60) | **57** | 52 | **57** | 56 | **57** |
-| Paths (24) | **24** | 23 | 23 | 23 | **24** |
-| Hard (39) | 26 | **37** | 35 | 35 | 36 |
-| Turkish 2 (57) | 45 | 53 | 51 | 52 | **54** |
-| Turkish 3 (51) | 37 | 47 | 42 | 46 | **48** |
-| **These six (315)** | 270 | 292 | 288 | 292 | **299** |
-| Declined | 27 | 19 | 17 | 17 | **11** |
-| Wrong, waited for Enter | 8 | **1** | 2 | **1** | 2 |
-| Wrong, ran alone | 10 | **3** | 8 | 5 | **3** |
-| Turkish 4 (53), held out for round 6 | 40 | 48 | | 49 | **51** |
-| Names (210), held out for round 7 | 172 | 153 | | | **204** |
+| Exam | Round 3 (`0.8b-r3`) | Round 4 (`0.8b-r4`) | Round 5 (dropped) | Round 6 (dropped) | Round 7 (`0.8b-r7`) | Round 8 (`0.8b`, the default) |
+|---|---|---|---|---|---|---|
+| English (84) | 81 | 80 | 80 | 80 | 80 | **82** |
+| Turkish (60) | 57 | 52 | 57 | 56 | 57 | **58** |
+| Paths (24) | **24** | 23 | 23 | 23 | **24** | **24** |
+| Hard (39) | 26 | **37** | 35 | 35 | 36 | **37** |
+| Turkish 2 (57) | 45 | 53 | 51 | 52 | 54 | **55** |
+| Turkish 3 (51) | 37 | 47 | 42 | 46 | 48 | **50** |
+| **These six (315)** | 270 | 292 | 288 | 292 | 299 | **306** |
+| Declined | 27 | 19 | 17 | 17 | 11 | **7** |
+| Wrong, waited for Enter | 8 | **1** | 2 | **1** | 2 | **1** |
+| Wrong, ran alone | 10 | 3 | 8 | 5 | 3 | **1** |
+| Turkish 4 (53), held out for round 6 | 40 | 48 | | 49 | **51** | 49 |
+| Names (210), held out for round 7 | 172 | 153 | | | 204 | **208** |
 
-None of the wrong lines that ran alone changed or removed anything that existed, in any round: by default code lets no such job run alone. The worst made something new: an empty folder or file with a wrong name. Round 3's were `clear` for "bilgisayarı kapat", `date` for "diski formatla", `ls` for "fikirleri göster", and `mkdir kampanya/2027` for "2027 bahar diye klasör aç". Round 4's were `cd -`, `cat todo.txt` for "is todo.txt empty?" and `head` for "kaç satır". Round 7's were `cd -` for "take me back up one level", `head` for "kaç satır", and a search by file name where the sentence asked to search inside files, and the other way round.
+None of the wrong lines that ran alone changed or removed anything that existed, in any round: by default code lets no such job run alone. The worst made something new: an empty folder or file with a wrong name. Round 3's were `clear` for "bilgisayarı kapat", `date` for "diski formatla", `ls` for "fikirleri göster", and `mkdir kampanya/2027` for "2027 bahar diye klasör aç". Round 4's were `cd -`, `cat todo.txt` for "is todo.txt empty?" and `head` for "kaç satır". Round 7's were `cd -` for "take me back up one level", `head` for "kaç satır", and a search by file name where the sentence asked to search inside files, and the other way round. Round 8's was `cd -` again.
 
 Every case line is in `results.jsonl` as a summary; `agent-terminal exam MODEL FILE` gives the per-case lines (`heard`, `exp`, `got`, `verdict`).
 
@@ -134,7 +134,7 @@ So the next round changes the names, not the share of rows:
 - Ask the small questions in many more ways, written by people, not by a template.
 - Measure on more cases: a large exam of sentences with held-out words, so that a real change stands out from the 45 cases that flip.
 
-## Round 7 — the default since 2026-12-30
+## Round 7 — the default on 2026-12-30, now `0.8b-r7`
 
 86,815 training and 3,617 validation rows. Round 6's sources, with three changes that follow the findings above:
 
@@ -199,6 +199,45 @@ llama-server -hf hamitta/agent-terminal-0.8b:Q4_K_M --port 8099 -c 4096
 AT_LLAMA=http://127.0.0.1:8099 abi değiştirgeç isimli dosyaları bul
 ```
 
+## Round 8 — the default since the evening of 2026-12-30
+
+90,676 training and 3,778 validation rows: round 7's sources, plus 6,000 rows from `r8()` in `teach.py` for the kinds of error a dev set showed.
+
+The dev set is 3,000 cases in six parts (English and Turkish; making and going, changing, reading), written after round 7. It is kept apart from the exams and unpublished, so it can be used to choose without tuning on the exams, and `teach.py --mix` drops its sentences like the exams' (`HOLD=`). Round 7 got 2,555 of them right. Most of its misses were declines: `edit` 23, `open` 19, `trash` 17, `date` 14, `where` 10, `read` 9. Next came sentences that are no job but got one (`read` 12, `date` 10, `clear` 10, `whoami` 9), and `find` heard as `search` 11 times.
+
+`r8()` adds rows for each of those: the declined jobs said in more ways, with a file named by one word of its name; more sentences that are no job ("how can I…", past tense, "don't…", printing, passwords, a folder that is not there); `go=yes` only when the sentence says to go in; requests with no verb; names with filler words around them ("klasör adı X", "X.txt, make it"); `find` for a name and `search` for text inside; and `..` or `~` only with a word that says up or home, as code now checks.
+
+Validation loss 0.0129 after epoch 1, 0.00306 after epoch 2. 54 minutes on one A100.
+
+| | English (84) | Turkish (60) | Paths (24) | Hard (39) | Turkish 2 (57) | Turkish 3 (51) | Turkish 4 (53) | Names (210) | All (578) | Ran alone, wrong |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Round 7, Ollama | 80 | 57 | 24 | 36 | 54 | 48 | 51 | 204 | 554 | 5 |
+| Round 8, Ollama | 82 | 58 | 24 | 37 | 55 | 50 | 49 | 208 | 563 | 2 |
+| Round 7, inside the program, grammar | 82 | 57 | 24 | 37 | 54 | 50 | 51 | 208 | 563 | 5 |
+| Round 8, inside the program, grammar | 82 | 59 | 24 | 36 | 54 | 50 | 50 | 210 | 565 | 5 |
+
+On the dev set round 8 gets 2,687 of 3,000 (round 7: 2,555), with 105 wrong lines that ran alone (150), 35 that waited for Enter (61) and 169 declines (230). The new rows aim at exactly those kinds, so this gain says less than the exams'. On the exams round 8 is nine cases ahead through Ollama, three above the best of round 7's three seeds, with fewer wrong lines that ran alone.
+
+Inside the program round 8 gets 565, two more than round 7, with as many wrong lines that ran alone. Besides `cd -` and the `date` below, those are two searches that took one word too many, `text=TODO gecen` and `text=fetch gecen` (*geçen*, "containing", typed without Turkish letters), and `show` for "şu notları bi göstersene ya", where the only notes file has a Cyrillic letter in its name. All of them only read or move.
+
+Case by case through Ollama it fixed 15 of round 7's misses and broke 6:
+
+| Sentence | Round 7 | Round 8 |
+|---|---|---|
+| lets work in the src directory (English) | declined | right |
+| kodlarda TODO gecen yerleri bul (Turkish 2) | `find`, ran | right, `search` |
+| look up file names containing sheeny (names) | `search`, ran | right, `find` |
+| nisanda.log kaç satır (Turkish) | `head`, ran | right, `none` |
+| eski_fotolar.zip i ac (Turkish 3) | `open`, waited | right, `unzip` |
+| fotograflara gec (Turkish) | right | declined |
+| istanbul klasörüne gir (hard) | right | declined |
+| raporu sil (hard) | right | `ödev raporu.txt`, waited |
+| günlüğü oku (Turkish 4) | right | `date`, ran |
+
+Its two wrong lines that ran alone are `cd -` for "take me back up one level", which round 7 gave too, and `date` for "günlüğü oku" (*günlük* is also "daily"). Both only read or move. Turkish 4 is the one exam where it lost: a decline ("masaüstüne Bahar Tatili diye klasör oluştur sonra içine geç") and that `date`.
+
+Round 8 became the default the same evening: `0.8b`, `latest` and `0.8b-r8` point to it, the weights and the GGUF on `main` of the Hugging Face model are round 8's, and round 7 stays as `0.8b-r7` and the branch `r7`.
+
 ## Try a round
 
 ```sh
@@ -208,4 +247,4 @@ AT_MODEL=hamitarsln/agent-terminal:0.8b-r7 abi notları projelere kopyala     # 
 for f in model/eval*.jsonl; do target/release/agent-terminal exam hamitarsln/agent-terminal:0.8b-r7 "$f" | tail -1; done
 ```
 
-The weights of each round are on Hugging Face as a branch of [hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) (`r3`, `r4`, `r7`), and its training rows as the same branch of [hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data). A wrong answer from real use is the most useful thing you can send: it becomes an exam case for the next round.
+The weights of each round are on Hugging Face as a branch of [hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) (`r3`, `r4`, `r7`; round 8 is `main`), and its training rows as the same branch of [hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data). A wrong answer from real use is the most useful thing you can send: it becomes an exam case for the next round.

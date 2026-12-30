@@ -12,11 +12,13 @@ use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// Round 7, 4-bit, in the GGUF format of the llama.cpp this crate builds (newer llama.cpp reads it too).
-/// A pinned commit and hash: a new model comes with a new program.
-const FILE: &str = "agent-terminal-0.8b-Q4_K_M.gguf";
-const URL: &str = "https://huggingface.co/hamitta/agent-terminal-0.8b/resolve/dd3bfdfd5da48ced0dbb5992383fc11cdbc1f3bd/agent-terminal-0.8b-Q4_K_M.gguf";
-const SHA256: &str = "d6df1fb4768478893e91d02500047af3659f2b8053f40091809034ff28e76761";
+/// Round 8, 4-bit, in the GGUF format of the llama.cpp this crate builds (newer llama.cpp reads it too).
+/// A pinned commit and hash: a new model comes with a new program, and a new file name, since the size alone cannot tell rounds apart.
+const FILE: &str = "agent-terminal-0.8b-r8-Q4_K_M.gguf";
+const URL: &str = "https://huggingface.co/hamitta/agent-terminal-0.8b/resolve/ad27e156b5bd3b15894a1c03b77e280f021249f7/agent-terminal-0.8b-Q4_K_M.gguf";
+const SHA256: &str = "d884e906c16e02484045ac9521102aa3c385fb3a05a7e78a46f16e9aa8e1133b";
+/// Files of earlier rounds, removed once the new one is in place.
+const OLD: &[&str] = &["agent-terminal-0.8b-Q4_K_M.gguf"];
 const SIZE: u64 = 541_910_208;
 
 /// Metal on Apple silicon (always built in on macOS); Intel Macs, untested with Metal, stay on the CPU, like Linux.
@@ -53,6 +55,7 @@ pub fn fetch(home: &str) -> Result<PathBuf, String> {
         return Err(format!(" (the download is not the expected file: {got} bytes, sha256 {sum})"));
     }
     std::fs::rename(&part, &p).map_err(|e| format!(" ({e})"))?;
+    for o in OLD { let _ = std::fs::remove_file(dir.join(o)); }
     Ok(p)
 }
 
