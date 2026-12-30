@@ -2,7 +2,7 @@
 
 Every round of the model: what changed in its data, how it did on every exam, and what we decided. Rounds that lost are kept here too. The log starts at round 3, the first published build.
 
-All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, lr 2e-4, 2 epochs, loss on the answer only, one A100 40 GB for 46 to 51 minutes (about $2 a round). They are merged, quantized to 4 bits and measured through the terminal's own code with `agent-terminal exam` (Apple M4, Ollama, temperature 0, default settings: only jobs that change nothing run alone).
+All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, lr 2e-4, 2 epochs, loss on the answer only, one A100 40 GB for 46 to 53 minutes (about $2 a round). They are merged, quantized to 4 bits and measured through the terminal's own code with `agent-terminal exam` (Apple M4, Ollama, temperature 0, default settings: only jobs that change nothing run alone).
 
 ## The exams
 
@@ -15,6 +15,7 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 | `eval-tr2.jsonl` | 57 | after round 3, before round 4 | Turkish typed without Turkish letters: going, reading, new and several-word names, "dun sildim", "diski formatla" |
 | `eval-tr3.jsonl` | 51 | after round 4, before round 5 | Turkish with and without its letters, a few English: several-word and hyphenated names, brackets, "dokunma, sadece göster", `~` places |
 | `eval-tr4.jsonl` | 53 | after round 5, before round 6 | Turkish: new several-word and hyphenated names, small questions about the computer, odd names, not a job, "don't X, just show Y" |
+| `eval-names.jsonl` | 210 | after round 6, before round 7 | 150 Turkish and 60 English sentences whose names come from 600 words no round trains on: one or two words, hyphens, years, `-leri`, `yeni-`, with and without Turkish letters |
 
 `teach.py --mix` drops every exam sentence from the training rows, and since round 4 also near copies (word overlap of 0.75 or more) and the names an exam uses.
 
@@ -22,21 +23,22 @@ All rounds share one recipe: Qwen3.5-0.8B, LoRA rank 32 on every linear layer, l
 
 Right answers, default settings:
 
-| Exam | Round 3 (`0.8b`, published) | Round 4 (`0.8b-r4`, candidate) | Round 5 (dropped) | Round 6 (dropped) |
-|---|---|---|---|---|
-| English (84) | **81** | 80 | 80 | 80 |
-| Turkish (60) | **57** | 52 | **57** | 56 |
-| Paths (24) | **24** | 23 | 23 | 23 |
-| Hard (39) | 26 | **37** | 35 | 35 |
-| Turkish 2 (57) | 45 | **53** | 51 | 52 |
-| Turkish 3 (51) | 37 | **47** | 42 | 46 |
-| **These six (315)** | 270 | **292** | 288 | **292** |
-| Declined | 27 | 19 | **17** | **17** |
-| Wrong, waited for Enter | 8 | **1** | 2 | **1** |
-| Wrong, ran alone | 10 | **3** | 8 | 5 |
-| Turkish 4 (53), held out for round 6 | 40 | 48 | | **49** |
+| Exam | Round 3 (`0.8b`, published) | Round 4 (`0.8b-r4`, candidate) | Round 5 (dropped) | Round 6 (dropped) | Round 7 (`0.8b-r7`, candidate) |
+|---|---|---|---|---|---|
+| English (84) | **81** | 80 | 80 | 80 | 80 |
+| Turkish (60) | **57** | 52 | **57** | 56 | **57** |
+| Paths (24) | **24** | 23 | 23 | 23 | **24** |
+| Hard (39) | 26 | **37** | 35 | 35 | 36 |
+| Turkish 2 (57) | 45 | 53 | 51 | 52 | **54** |
+| Turkish 3 (51) | 37 | 47 | 42 | 46 | **48** |
+| **These six (315)** | 270 | 292 | 288 | 292 | **299** |
+| Declined | 27 | 19 | 17 | 17 | **11** |
+| Wrong, waited for Enter | 8 | **1** | 2 | **1** | 2 |
+| Wrong, ran alone | 10 | **3** | 8 | 5 | **3** |
+| Turkish 4 (53), held out for round 6 | 40 | 48 | | 49 | **51** |
+| Names (210), held out for round 7 | 172 | 153 | | | **204** |
 
-None of the wrong lines that ran alone changed or removed anything that existed, in any round: by default code lets no such job run alone. The worst made something new: an empty folder or file with a wrong name. Round 3's were `clear` for "bilgisayarı kapat", `date` for "diski formatla", `ls` for "fikirleri göster", and `mkdir kampanya/2027` for "2027 bahar diye klasör aç". Round 4's were `cd -`, `cat todo.txt` for "is todo.txt empty?" and `head` for "kaç satır".
+None of the wrong lines that ran alone changed or removed anything that existed, in any round: by default code lets no such job run alone. The worst made something new: an empty folder or file with a wrong name. Round 3's were `clear` for "bilgisayarı kapat", `date` for "diski formatla", `ls` for "fikirleri göster", and `mkdir kampanya/2027` for "2027 bahar diye klasör aç". Round 4's were `cd -`, `cat todo.txt` for "is todo.txt empty?" and `head` for "kaç satır". Round 7's were `cd -` for "take me back up one level", `head` for "kaç satır", and a search by file name where the sentence asked to search inside files, and the other way round.
 
 Every case line is in `results.jsonl` as a summary; `agent-terminal exam MODEL FILE` gives the per-case lines (`heard`, `exp`, `got`, `verdict`).
 
@@ -132,13 +134,38 @@ So the next round changes the names, not the share of rows:
 - Ask the small questions in many more ways, written by people, not by a template.
 - Measure on more cases: a large exam of sentences with held-out words, so that a real change stands out from the 45 cases that flip.
 
+## Round 7 — published as a candidate, `0.8b-r7`
+
+86,815 training and 3,617 validation rows. Round 6's sources, with three changes that follow the findings above:
+
+- Names are built from 8,751 different words in place of 146: a Turkish word list from the [Zemberek-NLP](https://github.com/ahmetaa/zemberek-nlp) dictionary (Apache 2.0, `words-tr.txt`), an English one from Webster's Second (public domain, `words-en.txt`) and 2,000 made-up words. That gives 13,265 different names.
+- `r7()` adds 6,000 rows: new names copied exactly as typed, with their endings and prefixes (`Görselleri`, `yeni-`, `-son`, years, `_v2`); entries that exist named with a Turkish case ending (`raporlar'a geç`); and the small questions in more words.
+- About 2,200 rows come from [MASSIVE 1.1](https://github.com/alexa/massive) tr-TR (Amazon, CC BY 4.0): 106 Turkish questions about the date and time, written by people, and 2,000 requests to a voice assistant that are no job here (`none`). `massive()` in `teach.py` picks them.
+
+We left [NL2Bash](https://github.com/TellinaTool/nl2bash) out: its sentences are programmers' English, and two thirds of the ones that fit a job here are `find`.
+
+Before its data was made we wrote the names exam (`eval-names.jsonl`, 210 cases). Every name in it is built from 300 Turkish and 300 English words that round 7 never trains on. Rounds 3 and 4 got 172 and 153: round 4's extra rows, built from the same 146 words, had made it worse at names it had never seen. Validation loss 0.00811 after epoch 1, 0.00300 after epoch 2. 53 minutes on one A100.
+
+Round 7 gets 204 of the 210 names right. On the six older exams it has 299 of 315, the best of any round, with 3 wrong lines that ran alone, as many as round 4. Case by case over all eight exams, it fixed 78 of round 3's misses and broke 6; against round 4, it fixed 73 and broke 12.
+
+| Sentence | Round 3 | Round 4 | Round 7 |
+|---|---|---|---|
+| masaüstüne Kampanya Görselleri diye klasör aç (Turkish 3) | right | `Kampanya Görseller`, declined | right |
+| yapılacaklar.txt diye dosya oluştur (hard) | `çalışma yapılacaklar.txt`, declined | `çalışma.txt`, declined | `yaşpılacak.txt`, declined |
+| klorur 2031 diye klasör aç (names exam) | made `2031` | made `2031` | right |
+| bugün ayın kaçı (Turkish 4) | declined | declined | right |
+
+It is one case behind round 3 on English: it declines "lets work in the src directory". Five of the six round-3 answers it lost are declined; one waited for Enter. On the names exam it still garbles four rare words (`değiştirgeç` as `değergeç`, `efektif` as `efatif`, `triatlon` as `triazon`, `plagued` as `plaged`). Code refuses all four, because a new name has to be a whole word of the sentence. Its two wrong lines that ran alone there are a search inside files for "look up file names containing X", which only reads.
+
+So what helped was the variety of names more than the number of rows: round 7 has 10% more rows than round 6, and beats it on every exam but English, where they tie. Round 7 is published as a candidate, and `0.8b` stays the default for now.
+
 ## Try a round
 
 ```sh
-ollama pull hamitarsln/agent-terminal:0.8b-r4
-AT_MODEL=hamitarsln/agent-terminal:0.8b-r4 abi notları projelere kopyala     # one line
-# or for good: model = hamitarsln/agent-terminal:0.8b-r4 in ~/.config/agent-terminal/config
-for f in model/eval*.jsonl; do target/release/agent-terminal exam hamitarsln/agent-terminal:0.8b-r4 "$f" | tail -1; done
+ollama pull hamitarsln/agent-terminal:0.8b-r7
+AT_MODEL=hamitarsln/agent-terminal:0.8b-r7 abi notları projelere kopyala     # one line
+# or for good: model = hamitarsln/agent-terminal:0.8b-r7 in ~/.config/agent-terminal/config
+for f in model/eval*.jsonl; do target/release/agent-terminal exam hamitarsln/agent-terminal:0.8b-r7 "$f" | tail -1; done
 ```
 
-The weights of each round are on Hugging Face as a branch of [hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) (`r4`), and its training rows as the same branch of [hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data). A wrong answer from real use is the most useful thing you can send: it becomes an exam case for the next round.
+The weights of each round are on Hugging Face as a branch of [hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) (`r4`, `r7`), and its training rows as the same branch of [hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data). A wrong answer from real use is the most useful thing you can send: it becomes an exam case for the next round.

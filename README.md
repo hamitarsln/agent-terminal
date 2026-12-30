@@ -124,7 +124,7 @@ cd app && npx @tauri-apps/cli@2 build
 
 ## Benchmarks
 
-Seven exams in `model/`. Each case is a sentence, the exact files and folders around it, and the one right answer. `agent-terminal exam` makes a fresh folder holding exactly those entries and runs the case through the same code your shell uses. The right command is built from the right answer, and the model's command is compared byte for byte.
+Eight exams in `model/`. Each case is a sentence, the exact files and folders around it, and the one right answer. `agent-terminal exam` makes a fresh folder holding exactly those entries and runs the case through the same code your shell uses. The right command is built from the right answer, and the model's command is compared byte for byte.
 
 | Exam | Cases | What it holds |
 |---|---|---|
@@ -135,6 +135,7 @@ Seven exams in `model/`. Each case is a sentence, the exact files and folders ar
 | `eval-tr2.jsonl` | 57 | Turkish typed without Turkish letters, written before round 4 |
 | `eval-tr3.jsonl` | 51 | Turkish with several-word, hyphenated and bracketed names, written before round 5 |
 | `eval-tr4.jsonl` | 53 | Turkish: new names, small questions about the computer, odd names, written before round 6 |
+| `eval-names.jsonl` | 210 | Turkish and English names built from 600 words no round trains on, written before round 7 |
 
 Every outcome falls in one of four buckets: **right**; **declined** (nothing runs); **wrong, waited** (a wrong line sat on the prompt for Enter); **wrong, ran** (a wrong line ran by itself).
 
@@ -149,7 +150,7 @@ Every outcome falls in one of four buckets: **right**; **declined** (nothing run
 
 Training takes the 0.8B base from 41 to 162 of 168 everyday cases, past a model five times its size, and answers seven times faster. The hard set is where size still wins: the 4B model reads "go to the photos folder" as `fotoğraflar/` and keeps the `$` of `$(whoami).txt`.
 
-Every training round of our model on every exam, with the cases it fixed and broke, is in [`model/ROUNDS.md`](model/ROUNDS.md). Round 4 is out as a candidate, `hamitarsln/agent-terminal:0.8b-r4`: 292 of 315 right against 270, and 3 wrong lines that ran alone against 10, but it is behind on three exams, so `0.8b` stays the default. Round 6 tied with round 4 and was dropped.
+Every training round of our model on every exam, with the cases it fixed and broke, is in [`model/ROUNDS.md`](model/ROUNDS.md). Round 7 is out as a candidate, `hamitarsln/agent-terminal:0.8b-r7`: on the six older exams 299 of 315 right against 270, and 3 wrong lines that ran alone against 10; on names it has never seen, 204 of 210 against 172. Its names come from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying. It is one case behind `0.8b` on English, and `0.8b` stays the default for now. Round 4 is the earlier candidate; rounds 5 and 6 were dropped.
 
 Hard exam by group, right of n:
 
@@ -210,7 +211,8 @@ Each case line carries `heard` (the model's answer), `exp`, `got` and `verdict`,
 |---|---|
 | [ollama.com/hamitarsln/agent-terminal](https://ollama.com/hamitarsln/agent-terminal) | The 4-bit build the benchmarks ran, 444 MB |
 | [huggingface.co/hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) | The merged weights in bf16, for transformers, fine-tuning and other runtimes |
-| `hamitarsln/agent-terminal:0.8b-r4`, branch `r4` on Hugging Face | Round 4, a candidate: see [`model/ROUNDS.md`](model/ROUNDS.md) |
+| `hamitarsln/agent-terminal:0.8b-r7`, branch `r7` on Hugging Face | Round 7, a candidate: see [`model/ROUNDS.md`](model/ROUNDS.md) |
+| `hamitarsln/agent-terminal:0.8b-r4`, branch `r4` on Hugging Face | Round 4, an earlier candidate |
 | [huggingface.co/datasets/hamitta/agent-terminal-data](https://huggingface.co/datasets/hamitta/agent-terminal-data) | The 73,013 training rows of round 3 (round 4's on branch `r4`) and the exams |
 
 `model/gen.py` writes the training sentences from templates, `teach.py` has a larger model rewrite them the way people type, and `train_gpu.py` trains on one GPU.
