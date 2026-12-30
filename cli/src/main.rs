@@ -220,7 +220,7 @@ fn cmd_exam(model: &str, file: &str) -> i32 {
             else { "wrong-waited" };               // the wrong line waited for Enter
         *count.entry(v).or_default() += 1;
         n += 1;
-        c["got"] = got.line.into(); c["exp"] = exp.into(); c["heard"] = got.heard.into(); c["raw"] = got.answer.into(); c["verdict"] = v.into();
+        c["got"] = got.line.into(); c["runs"] = got.runs.into(); c["exp"] = exp.into(); c["heard"] = got.heard.into(); c["raw"] = got.answer.into(); c["verdict"] = v.into();
         println!("{c}");
     }
     let _ = std::env::set_current_dir(std::env::temp_dir());

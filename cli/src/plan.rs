@@ -243,6 +243,10 @@ pub fn request(model: &str, here: &str, said: &str) -> Value {
            "prompt": format!("A request was typed in a terminal, in any language, often informal Turkish without Turkish letters. Answer with one line: the job, then its parts.\n{}{PROMPT_REST}{here}\nRequest: {said}\n", table.join("\n"))})
 }
 
+/// Word starts (folded) that point up a folder, or home. ponytail: a short list; a word missing here only makes the line wait.
+const UP: &[&str] = &["up", "above", "parent", "upper", "previous", "back", "..", "ust", "yukari", "geri", "onceki"];
+const HOME: &[&str] = &["home", "~", "ev", "ana", "kok", "kullanici"];
+
 struct Picks { job: String, go: bool, place: String, place_sure: bool, thing: String, span: Option<(usize, usize, usize)> }
 
 /// The model's line back into picks. A pick is sure only if the sentence carries it:
@@ -262,10 +266,13 @@ fn parse(answer: &str, said: &str, words: &[String]) -> Picks {
     let mut named = a.get("to").or(a.get("in")).copied().unwrap_or("").to_string();
     if named.chars().count() > 1 { named = strip1(&named).into() }
     if named.is_empty() { named = ".".into() }
-    let fixed = matches!(named.as_str(), "." | ".." | "~") || named.strip_prefix("~/").is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_alphabetic()));
-    let sure = fixed || names(&said, &fold(basename(&named)));
-    let place = if sure || a.contains_key("to") { named } else { ".".into() };
     let ws: Vec<String> = words.iter().map(|w| fold(w)).collect();
+    // `..` and `~` need a word that says so: "go into the Vacation folder", with no such folder, is not `cd ..` alone
+    let says = |stems: &[&str]| ws.iter().any(|w| stems.iter().any(|s| w.starts_with(s)));
+    let loose = (named == ".." && !says(UP)) || (named == "~" && !says(HOME));
+    let fixed = !loose && (matches!(named.as_str(), "." | ".." | "~") || named.strip_prefix("~/").is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_alphabetic())));
+    let sure = fixed || names(&said, &fold(basename(&named)));
+    let place = if sure || loose || a.contains_key("to") { named } else { ".".into() };
     let ns: Vec<String> = fold(a.get("name").or(a.get("text")).or(a.get("n")).copied().unwrap_or("")).split(' ').filter(|x| !x.is_empty()).map(String::from).collect();
     // the words as typed first, then without the quotes, last punctuation and ending around them ('work papers', aday'a)
     let span = if ns.is_empty() || ns.len() > ws.len() { None } else {
@@ -663,6 +670,19 @@ mod tests {
         c2.never.clear();
         c2.auto.push("rename".into());
         assert_eq!(plan("todo dosyasinin adini yapilacaklar.txt yap", &c2, &mut says("rename | what=notes/todo.txt | name=yapilacaklar.txt", &mut a)).runs, 1);
+    }
+
+    #[test]
+    fn up_and_home_only_when_said() {
+        let (_g, _d) = sandbox();
+        let c = ctx(Shell::Posix);
+        let mut a = vec![];
+        let p = plan("go into the Vacation folder", &c, &mut says("go | to=..", &mut a));
+        assert_eq!((p.runs, p.line.as_str()), (0, "cd -- .."));
+        let p = plan("ev klasorumun icini goster", &c, &mut says("show | in=..", &mut a));
+        assert_eq!(p.runs, 0);
+        let p = plan("go up one folder", &c, &mut says("go | to=..", &mut a));
+        assert_eq!((p.runs, p.line.as_str()), (1, "cd -- .."));
     }
 
     #[test]

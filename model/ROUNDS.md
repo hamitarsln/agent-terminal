@@ -159,6 +159,18 @@ It is one case behind round 3 on English: it declines "lets work in the src dire
 
 So what helped was the variety of names more than the number of rows: round 7 has 10% more rows than round 6, and beats it on every exam but English, where they tie. Round 7 was published as a candidate, `0.8b-r7`, and became the default the same day: `0.8b` and `latest` point to it, the weights on `main` of the Hugging Face model are round 7's, and round 3 stays as `0.8b-r3` and the branch `r3`.
 
+## Three seeds of round 7
+
+Round 7 trained twice more with the same data and settings, changing only the seed (data order and LoRA start), then the eight exams through Ollama, 4-bit, same machine:
+
+| Seed | English (84) | Turkish (60) | Paths (24) | Hard (39) | Turkish 2 (57) | Turkish 3 (51) | Turkish 4 (53) | Names (210) | All (578) | Ran alone, wrong |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0, the published round 7 | 80 | 57 | 24 | 36 | 54 | 48 | 51 | 204 | 554 | 5 |
+| 1 | 82 | 58 | 24 | 37 | 54 | 47 | 48 | 202 | 552 | 8 |
+| 2 | 80 | 60 | 24 | 36 | 55 | 49 | 52 | 204 | 560 | 2 |
+
+The same recipe lands anywhere from 552 to 560, and from 2 to 8 lines that ran wrongly by themselves. So a difference of up to about eight cases between two rounds can be chance; the earlier rounds were each trained once and are compared with that in mind. Picking the best seed by these exams would tune on the exams, so a seed is chosen on a separate dev set and only graded here.
+
 ## Answers limited by a grammar (llama.cpp)
 
 Round 7 still garbles a rare word now and then, and code then refuses the line. A grammar removes the cause: llama.cpp lets the program send, with each request, the only lines the model may write. `grammar()` in `cli/src/plan.rs` builds it from what code already offers: a job of the table with its slots, a folder or an entry that is listed, and for a new name a run of up to eight words that stand together in the sentence (as typed, or without the quotes, the last punctuation and an ending after an apostrophe). The model still chooses; it can only choose among those.
