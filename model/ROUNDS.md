@@ -163,26 +163,29 @@ So what helped was the variety of names more than the number of rows: round 7 ha
 
 Round 7 still garbles a rare word now and then, and code then refuses the line. A grammar removes the cause: llama.cpp lets the program send, with each request, the only lines the model may write. `grammar()` in `cli/src/plan.rs` builds it from what code already offers: a job of the table with its slots, a folder or an entry that is listed, and for a new name a run of up to eight words that stand together in the sentence (as typed, or without the quotes, the last punctuation and an ending after an apostrophe). The model still chooses; it can only choose among those.
 
-Round 7 converted to GGUF (`Q4_K_M`, 547 MB) and served by `llama-server` from llama.cpp, on the eight exams, same machine:
+Round 7 converted to GGUF (`Q4_K_M`) and served by `llama-server` from llama.cpp, then by llama.cpp inside the program, on the eight exams, same machine:
 
 | | English (84) | Turkish (60) | Paths (24) | Hard (39) | Turkish 2 (57) | Turkish 3 (51) | Turkish 4 (53) | Names (210) | All (578) | Ran alone, wrong | Median answer |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Ollama, 4-bit | 80 | 57 | 24 | 36 | 54 | 48 | 51 | 204 | 554 | 5 | 70–152 ms |
 | llama.cpp, no grammar | 81 | 57 | 24 | 35 | 54 | 49 | 51 | 206 | 557 | 4 | 93–234 ms |
 | llama.cpp, grammar | 82 | 57 | 24 | 37 | 54 | 50 | 51 | 208 | 563 | 5 | 108–343 ms |
+| inside the program, grammar | 82 | 57 | 24 | 37 | 54 | 50 | 51 | 208 | 563 | 5 | 385–925 ms |
 
 The grammar changed seven answers. Six were names the model garbled and code refused, now copied exactly: `değiştirgeç`, `triatlon_v2`, `yapılacaklar.txt`, `ücret`, `fotoğraflar`, and `go | to=src` for "lets work in the src directory", where the model had made up a job. One went the other way: for "kodlarda TODO gecen yerleri bul" it garbled `TODER` and was refused, and now finds files named `TODO` where it should search inside them. The garble had hidden a wrong job; that line only reads, but it ran alone. Answers are slower, because llama.cpp checks every token against a grammar that lists each run of words.
 
 The first version of the grammar let a name go on after the model wanted to stop (`Fotoğraflar` became `Fotoğraflar/plaj.jpg`, `~/Desktop` became `~/DesktopDesktop…`): the model's newline was not allowed, so it took the next best token. The line now ends in a newline.
 
-To try it, with [llama.cpp](https://github.com/ggml-org/llama.cpp) installed:
+Inside the program the answers are the same and each costs about half a second: every sentence is a new process that maps the model file and runs it on the GPU (Metal on a Mac), with nothing left running between sentences. One exam, Turkish 4, ran beside a download and gave the 925 ms. That is the default engine since 2026-12-30; `engine = ollama` or a `model` setting keeps Ollama.
+
+The GGUF is written in the format of the llama.cpp the program builds (`d812350`); the first file, made by a newer converter, had a tensor that build cannot read, and newer llama.cpp reads the older format too. The program fetches the file from a pinned commit and checks its size and SHA-256.
+
+To measure against a server instead, with [llama.cpp](https://github.com/ggml-org/llama.cpp) installed:
 
 ```sh
 llama-server -hf hamitta/agent-terminal-0.8b:Q4_K_M --port 8099 -c 4096
 AT_LLAMA=http://127.0.0.1:8099 abi değiştirgeç isimli dosyaları bul
 ```
-
-`AT_LLAMA` is for measuring; the program does not start the server.
 
 ## Try a round
 

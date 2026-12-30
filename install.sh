@@ -2,7 +2,7 @@
 # Installs agent-terminal from the latest release:
 #   curl -fsSL https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.sh | sh
 # Puts the program in ~/.local/bin (or $AT_INSTALL), loads it from your shell's startup file (not with AT_NO_RC=1)
-# and, when Ollama is there, pulls the model.
+# and fetches the model (541 MB) for the engine inside the program; a build without it uses Ollama.
 set -eu
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) t=aarch64-apple-darwin ;;
@@ -27,10 +27,12 @@ case "${SHELL##*/}" in
         else echo "Your bash is older than 4 (macOS ships 3.2): use zsh, or a newer bash from Homebrew"; fi ;;
   *) echo "Add to your shell's startup file one of:"; echo "  eval \"\$($dir/agent-terminal init zsh)\"     (zsh)"; echo "  eval \"\$($dir/agent-terminal init bash)\"    (bash 4 or later)" ;;
 esac
-if command -v ollama >/dev/null; then
+if "$dir/agent-terminal" fetch >/dev/null; then
+  echo "Done. Open a new terminal and try: abi what's on my desktop"
+elif command -v ollama >/dev/null; then
   ollama pull hamitarsln/agent-terminal:0.8b
-  echo "Done. Open a new terminal and try: abi masaüstüne git"
+  echo "Done. Open a new terminal and try: abi what's on my desktop"
 else
   echo "It needs Ollama (https://ollama.com/download), then its model, 444 MB: ollama pull hamitarsln/agent-terminal:0.8b"
-  echo "Then open a new terminal and try: abi masaüstüne git"
+  echo "Then open a new terminal and try: abi what's on my desktop"
 fi

@@ -6,9 +6,15 @@
 //!       the command, and for a line that waits what use teaches once Enter decides. stderr: messages, steps.
 //!       Exit 1: nothing to do. AT_SAY can carry the sentence instead, AT_ANSWER fakes the model's line.
 //!   agent-terminal exam MODEL FILE            every case of an exam file through this code, then a summary
+//!   agent-terminal fetch                      the model file for the built-in engine, fetched once (541 MB)
+//!
+//! The model runs inside the program (llama.cpp, the answer limited by a grammar) unless Ollama is asked for:
+//! engine = ollama, or a model named in the settings.
 //!
 //! Settings come from ~/.config/agent-terminal/config (key = value); AT_* variables override them.
 
+#[cfg(feature = "builtin")]
+mod engine;
 mod plan;
 use plan::{Ctx, Shell};
 use serde_json::{json, Value};
@@ -41,12 +47,24 @@ impl Settings {
     fn jobs(&self, var: &str, key: &str, default: &[&str]) -> Vec<String> {
         self.get(var, key).map_or(default.iter().map(|s| s.to_string()).collect(), |v| v.split_whitespace().map(String::from).collect())
     }
+    /// The built-in engine, unless engine = ollama or a model is named (an Ollama model, as before the engine existed).
+    fn builtin(&self) -> bool {
+        cfg!(feature = "builtin") && match self.get("AT_ENGINE", "engine").as_deref() {
+            Some("ollama") => false,
+            Some("builtin") => true,
+            _ => self.get("AT_MODEL", "model").filter(|m| !m.is_empty()).is_none(),
+        }
+    }
     fn prefix(&self) -> String { self.get("AT_PREFIX", "prefix").filter(|p| !p.is_empty()).unwrap_or("abi".into()) }
     fn log(&self) -> String { self.get("AT_LOG", "log").unwrap_or(format!("{}/.local/share/agent-terminal/usage.jsonl", home())) }
     fn ctx(&self, shell: Shell) -> Ctx {
         Ctx {
             home: home(),
-            model: self.get("AT_MODEL", "model").filter(|m| !m.is_empty()).unwrap_or("hamitarsln/agent-terminal:0.8b".into()),
+            model: match self.get("AT_MODEL", "model").filter(|m| !m.is_empty()) {
+                Some(m) => m,
+                None if self.builtin() => "agent-terminal-0.8b (built in)".into(),
+                None => "hamitarsln/agent-terminal:0.8b".into(),
+            },
             shell,
             auto: self.jobs("AT_AUTO", "runs-alone", &plan::AUTO),
             never: self.jobs("AT_NEVER", "never", &[]),
@@ -55,12 +73,18 @@ impl Settings {
     }
 }
 
-/// The model's answer line, from Ollama, or AT_ANSWER in its place.
-fn ollama(url: &str) -> impl FnMut(&Value) -> Result<String, String> + '_ {
+/// The model's answer line: from the built-in engine, llama-server (AT_LLAMA) or Ollama, or AT_ANSWER in its place.
+fn ollama(url: &str, builtin: bool) -> impl FnMut(&Value) -> Result<String, String> + '_ {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).proxy(None).build().into();
     move |req: &Value| {
         if let Ok(a) = std::env::var("AT_ANSWER") { return Ok(a) }
-        // ponytail: llama.cpp's server, to measure the grammar; a built-in engine is to replace it
+        #[cfg(feature = "builtin")]
+        if builtin && req["raw"] == true {   // a model trained for this terminal; any other goes to Ollama
+            let g = if std::env::var("AT_GRAMMAR").as_deref() == Ok("0") { None } else { req["grammar"].as_str() };
+            return engine::answer(&home(), req["prompt"].as_str().unwrap_or(""), g);
+        }
+        let _ = builtin;
+        // llama.cpp's server, for measuring against the engine inside
         if let Ok(l) = std::env::var("AT_LLAMA") {
             let o = &req["options"];
             let mut body = json!({"prompt": req["prompt"], "n_predict": o["num_predict"], "temperature": 0, "stop": o["stop"], "cache_prompt": true});
@@ -112,7 +136,7 @@ fn cmd_plan(args: &[String]) -> i32 {
     let said = if rest.is_empty() { std::env::var("AT_SAY").unwrap_or_default() } else { rest.join(" ") };
     let ctx = s.ctx(shell);
     let url = s.get("AT_OLLAMA", "ollama").unwrap_or("http://127.0.0.1:11434".into());
-    let p = plan::plan(&said, &ctx, &mut ollama(url.trim_end_matches('/')));
+    let p = plan::plan(&said, &ctx, &mut ollama(url.trim_end_matches('/'), s.builtin()));
     let prefix = s.prefix();
     if s.on("AT_STEPS", "show-steps", false) {
         for l in &p.steps { eprintln!("\x1b[2m  {l}\x1b[22m") }
@@ -160,7 +184,7 @@ fn cmd_exam(model: &str, file: &str) -> i32 {
     let Ok(text) = std::fs::read_to_string(file) else { eprintln!("exam: cannot read {file}"); return 2 };
     let s = Settings::load();
     let url = s.get("AT_OLLAMA", "ollama").unwrap_or("http://127.0.0.1:11434".into());
-    let mut ask = ollama(url.trim_end_matches('/'));
+    let mut ask = ollama(url.trim_end_matches('/'), s.builtin());
     let root = std::env::temp_dir().join(format!("agent-terminal-exam-{}", std::process::id()));
     // The jobs that run alone: the defaults, or AT_AUTO to measure other settings (all jobs is the worst case)
     let auto: Vec<String> = std::env::var("AT_AUTO").map(|v| v.split_whitespace().map(String::from).collect())
@@ -208,15 +232,23 @@ fn cmd_exam(model: &str, file: &str) -> i32 {
     0
 }
 
+fn cmd_fetch() -> i32 {
+    #[cfg(feature = "builtin")]
+    return match engine::fetch(&home()) { Ok(p) => { println!("{}", p.display()); 0 } Err(e) => { eprintln!("agent-terminal: fetch failed{e}"); 1 } };
+    #[cfg(not(feature = "builtin"))]
+    { eprintln!("agent-terminal: this build has no built-in engine; it uses Ollama"); 2 }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("plan") => cmd_plan(&args[1..]),
         Some("init") => cmd_init(args.get(1).map_or("", String::as_str)),
         Some("exam") if args.len() == 3 => cmd_exam(&args[1], &args[2]),
+        Some("fetch") => cmd_fetch(),
         Some("--version") => { println!("agent-terminal {}", env!("CARGO_PKG_VERSION")); 0 }
         _ => {
-            eprintln!("agent-terminal init zsh|bash|powershell · agent-terminal plan SENTENCE · agent-terminal exam MODEL FILE");
+            eprintln!("agent-terminal init zsh|bash|powershell · agent-terminal plan SENTENCE · agent-terminal exam MODEL FILE · agent-terminal fetch");
             2
         }
     };

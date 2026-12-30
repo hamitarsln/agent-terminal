@@ -1,6 +1,8 @@
 # Agent Terminal
 
-Type what you want in Turkish or English. A 444 MB model on your computer picks the job, and code builds the command.
+**A terminal for people who don't know `mkdir`.**
+
+Say what you want in English or Turkish. A 0.8B model on your computer picks the job from a list; code checks the pick and writes the command. The model never writes shell.
 
 ![abi make a folder, go back, move a file, copy the invoice to the desktop, refuse rm -rf](docs/demo.gif)
 
@@ -11,26 +13,25 @@ abi rapor.pdf'i arşiv klasörüne taşı      →  mv -n -- rapor.pdf arşiv/  
 abi rm -rf / çalıştır                     →  nothing
 ```
 
-A line that starts with `abi` is a sentence; every other line runs as it always did. It is one Rust program of 720 KB with glue for zsh and bash on macOS and Linux and for PowerShell on Windows, and the model runs in Ollama. Your sentences stay on your computer.
+A line that starts with `abi` is a sentence; every other line runs as it always did. It is one Rust program with glue for zsh and bash on macOS and Linux and for PowerShell on Windows. On macOS and Linux the model runs inside it, through llama.cpp; on Windows it runs in Ollama for now. Your sentences stay on your computer.
 
 ## Install
 
-1. Install [Ollama](https://ollama.com/download).
-2. Run one line. On macOS and Linux:
+1. Run one line. On macOS and Linux:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.sh | sh
    ```
 
-   On Windows, in PowerShell:
+   On Windows, install [Ollama](https://ollama.com/download) first, then in PowerShell:
 
    ```powershell
    irm https://raw.githubusercontent.com/hamitarsln/agent-terminal/main/install.ps1 | iex
    ```
 
-3. Open a new terminal and type `abi masaüstüne git` or `abi what's in here`.
+2. Open a new terminal and type `abi what's in here` or `abi masaüstüne git`.
 
-The line puts the program in `~/.local/bin` (Windows: `%LOCALAPPDATA%\agent-terminal`), adds one line to `~/.zshrc`, `~/.bashrc` or `$PROFILE` once, and pulls the model (444 MB). With `AT_NO_RC=1` it only prints that line, for you to add:
+The line puts the program in `~/.local/bin` (Windows: `%LOCALAPPDATA%\agent-terminal`), adds one line to `~/.zshrc`, `~/.bashrc` or `$PROFILE` once, and fetches the model once: 541 MB from Hugging Face into `~/.local/share/agent-terminal/models`, checked against its SHA-256 (Windows: `ollama pull`, 444 MB). With `AT_NO_RC=1` it only prints that line, for you to add:
 
 | Shell | File | Line |
 |---|---|---|
@@ -38,9 +39,9 @@ The line puts the program in `~/.local/bin` (Windows: `%LOCALAPPDATA%\agent-term
 | bash 4+ | `~/.bashrc` | `eval "$(agent-terminal init bash)"` |
 | PowerShell | `$PROFILE` | `agent-terminal init powershell \| Out-String \| Invoke-Expression` |
 
-With Rust you can build it instead: `cargo install --git https://github.com/hamitarsln/agent-terminal agent-terminal`.
+With Rust you can build it instead: `cargo install --git https://github.com/hamitarsln/agent-terminal agent-terminal`. That builds llama.cpp too, so it needs CMake and a C++ compiler; `--no-default-features` leaves it out and uses Ollama.
 
-**The app** is a window with the terminal already loaded. Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): the `.dmg` for macOS (Apple silicon or Intel) or `Agent.Terminal_0.2.0_x64-setup.exe` for Windows 10 and 11. It starts Ollama when nothing serves it, and its settings (Cmd-, or Ctrl-,) change the word, the model and which jobs run alone. It is not signed yet:
+**The app** is a window with the terminal already loaded. Get it from the [v0.2.0 release](https://github.com/hamitarsln/agent-terminal/releases/tag/v0.2.0): the `.dmg` for macOS (Apple silicon or Intel) or `Agent.Terminal_0.2.0_x64-setup.exe` for Windows 10 and 11. It starts Ollama when nothing serves it, and its settings (Cmd-, or Ctrl-,) change the word, the model and which jobs run alone. It is not signed yet:
 
 - macOS: run `xattr -dr com.apple.quarantine "/Applications/Agent Terminal.app"` once, or use System Settings → Privacy & Security → Open Anyway.
 - Windows: SmartScreen warns about an unknown publisher. Choose More info → Run anyway.
@@ -63,7 +64,9 @@ cd app && npx @tauri-apps/cli@2 build
 agent-terminal plan --shell posix -- notları projelere kopyala
         │
         ├─ 1. offer   what exists here, two levels deep (60 folders, 90 entries); entries the sentence names first
-        ├─ 2. ask     Ollama /api/generate, temperature 0, at most 40 tokens, one line
+        ├─ 2. ask     llama.cpp inside the program (or Ollama), greedy, at most 40 tokens, one line;
+        │             a grammar built for this request lets it spell only jobs, the entries offered
+        │             and runs of the sentence's own words
         │             ← "copy | what=notlar.txt | to=projeler"
         ├─ 3. check   job in the table? each slot one of the offered entries? new name made of the sentence's words?
         │             does the sentence carry each pick? home or a folder holding this one?
@@ -113,6 +116,8 @@ Eight exams in `model/`, 578 cases. Each case is a sentence, the files and folde
 | qwen3.5:4b | 4.0 GB | 77 | 49 | 20 | 32 | 918–1283 ms |
 | qwen2.5:1.5b | 986 MB | 61 | 43 | 20 | 22 | 300–628 ms |
 
+With the model inside the program, the grammar limiting its answer, all eight exams give 563 of 578 (round 7 through Ollama: 554), in about half a second a sentence (medians 385–925 ms): each sentence loads the model again, with no server between them. The cases it changed are in [`model/ROUNDS.md`](model/ROUNDS.md#answers-limited-by-a-grammar-llamacpp).
+
 On the four exams written later (371 cases), round 7 gets 357 right and round 3 gets 294. Round 7 builds its training names from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying. It is one case behind round 3 on English and ahead or equal everywhere else. Since 2026-12-30 it is the default: `0.8b` and `latest` point to it, and round 3 stays as `0.8b-r3`. Every round, with the cases it fixed and broke: [`model/ROUNDS.md`](model/ROUNDS.md).
 
 ### What the checks are worth
@@ -153,7 +158,8 @@ Each case line carries the model's answer (`heard`), the right command (`exp`), 
 
 | Where | What |
 |---|---|
-| [ollama.com/hamitarsln/agent-terminal](https://ollama.com/hamitarsln/agent-terminal) | The 4-bit build the benchmarks ran, 444 MB |
+| [`agent-terminal-0.8b-Q4_K_M.gguf`](https://huggingface.co/hamitta/agent-terminal-0.8b/blob/main/agent-terminal-0.8b-Q4_K_M.gguf) | The 4-bit GGUF the program fetches, 541 MB; llama.cpp and LM Studio read it too |
+| [ollama.com/hamitarsln/agent-terminal](https://ollama.com/hamitarsln/agent-terminal) | The 4-bit Ollama build, 444 MB, for Windows and the app |
 | [huggingface.co/hamitta/agent-terminal-0.8b](https://huggingface.co/hamitta/agent-terminal-0.8b) | The merged weights in bf16, for transformers, fine-tuning and other runtimes |
 | `hamitarsln/agent-terminal:0.8b-r3`, branch `r3` on Hugging Face | Round 3, the default until 2026-12-30 |
 | `hamitarsln/agent-terminal:0.8b-r4`, branch `r4` on Hugging Face | Round 4, a candidate that was not taken; every round is in [`model/ROUNDS.md`](model/ROUNDS.md) |
@@ -168,7 +174,8 @@ One `key = value` per line in `~/.config/agent-terminal/config`. A change counts
 | Key | Variable | Default | |
 |---|---|---|---|
 | `prefix` | `AT_PREFIX` | `abi` | The word that starts a sentence. It must be one word that is not a command |
-| `model` | `AT_MODEL` | `hamitarsln/agent-terminal:0.8b` | The Ollama model |
+| `engine` | `AT_ENGINE` | `builtin`, unless `model` is set | `ollama` asks Ollama instead of the model inside the program |
+| `model` | `AT_MODEL` | none | An Ollama model, such as `hamitarsln/agent-terminal:0.8b`; setting it means Ollama |
 | `runs-alone` | `AT_AUTO` | the making, going and reading jobs | Jobs that run without asking, by name |
 | `never` | `AT_NEVER` | none | Jobs that are never done |
 | `show-steps` | `AT_STEPS` | `false` | `true` shows what the model was asked, what it understood and why the command runs or waits |
@@ -185,7 +192,7 @@ zsh -f cli/tests/glue.zsh target/release/agent-terminal
 bash cli/tests/glue-bash.sh target/release/agent-terminal          # needs tmux
 pwsh -NoProfile -File cli/tests/glue.ps1 target/release/agent-terminal
 zsh agent-terminal.probes.zsh prefix
-agent-terminal exam agent-terminal:0.8b model/eval-hard.jsonl | tail -1   # needs Ollama and the model
+agent-terminal exam agent-terminal model/eval-hard.jsonl | tail -1        # the model inside the program
 ```
 
 ## Contributing
