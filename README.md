@@ -117,7 +117,7 @@ Eight exams in `model/`, 578 cases. Each case is a sentence, the files and folde
 | qwen3.5:4b | 4.0 GB | 77 | 49 | 20 | 32 | 918–1283 ms |
 | qwen2.5:1.5b | 986 MB | 61 | 43 | 20 | 22 | 300–628 ms |
 
-With the model inside the program, the grammar limiting its answer, all eight exams give 565 of 578 (round 8 through Ollama: 563), in about half a second a sentence (medians 385–925 ms): each sentence loads the model again, with no server between them. The cases it changed are in [`model/ROUNDS.md`](model/ROUNDS.md#answers-limited-by-a-grammar-llamacpp).
+With the model inside the program, the grammar limiting its answer, all eight exams give 565 of 578 (round 8 through Ollama: 563), in half a second to a second a sentence (exam medians 385–925 ms): each sentence loads the model again, with no server between them. The cases it changed are in [`model/ROUNDS.md`](model/ROUNDS.md#answers-limited-by-a-grammar-llamacpp).
 
 Rounds 8 and 7 were timed back to back on a busy machine, the other rows on an idle one (round 7 alone: 68–122 ms); the two are the same size and build. On the four exams written later (371 cases), round 8 gets 362 right, round 7 357 and round 3 294. Round 7 built its training names from thousands of words in place of 146, after we found the model had learned those words by heart instead of copying; round 8 added rows for the kinds of error a separate dev set of 3,000 cases showed, and through Ollama runs fewer wrong lines by itself (2 against 5 of 578; inside the program 5 each). Since the evening of 2026-12-30 it is the default: `0.8b` and `latest` point to it, and rounds 7 and 3 stay as `0.8b-r7` and `0.8b-r3`. Every round, with the cases it fixed and broke: [`model/ROUNDS.md`](model/ROUNDS.md).
 
