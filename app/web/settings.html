@@ -52,6 +52,8 @@
   .model.off { cursor: default; }
   .model.off:hover { background: none; }
   .model.off input { opacity: .35; }
+  .models summary { color: var(--soft); font-size: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; width: fit-content; }
+  .models summary:hover { color: var(--text); }
   .model .end { display: flex; align-items: center; gap: 10px; }
   .model small.bad { color: var(--danger); }
   .get { font: 500 12px var(--ui); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; height: 26px; padding: 0 10px; cursor: pointer; transition: border-color .15s, background-color .15s; }
@@ -189,11 +191,12 @@ const post = (m) => invoke('settings', m)
 // The file as the app read it, the models Ollama has and the downloads under way.
 const S = await post({ t: 'data' })
 const $ = (id) => document.getElementById(id)
-const TRAINED = 'Trained for this terminal · Turkish and English · 444 MB · 81 of 84, 57 of 60 and 24 of 24 right'
-const NOTES = { 'hamitarsln/agent-terminal:0.8b': TRAINED, 'agent-terminal:0.8b': TRAINED, 'qwen2.5:0.5b': 'Smallest · quick to download', 'qwen2.5:1.5b': 'Turkish and English',
-  'qwen2.5:3b': 'Turkish and English · larger', 'qwen3.5:4b': 'Large · slower · 49 of 60 right in Turkish' }
+const BEST = 'hamitarsln/agent-terminal:0.8b'      // the same name as BEST in main.rs, which installs it when it is missing
+const LABEL = { [BEST]: 'Agent Terminal 0.8B' }
+const NOTES = { [BEST]: 'Best for this terminal · Turkish and English · 563 of 578 test sentences right', 'qwen2.5:1.5b': 'General model · Turkish and English',
+  'qwen3.5:4b': 'General model · slower · 49 of 60 right in Turkish' }
 // Models offered for download, with their download size from the Ollama registry (read 2026-12-27).
-const OFFERED = [['hamitarsln/agent-terminal:0.8b', 444e6], ['qwen2.5:0.5b', 397e6], ['qwen2.5:1.5b', 986e6], ['qwen2.5:3b', 1929e6], ['qwen3.5:4b', 3324e6]]
+const OFFERED = [[BEST, 444e6], ['qwen2.5:1.5b', 986e6], ['qwen3.5:4b', 3324e6]]
 const THEMES = [
   { name: 'Night', background: '#0b0b0b', foreground: '#e8e8e3', accent: '#e3242b' },
   { name: 'Paper', background: '#f5f4ef', foreground: '#1c1c1a', accent: '#c8312b' },
@@ -232,26 +235,37 @@ $('size').value = v['font-size'] || 14
 $('lh').value = v['line-height'] || 1.3
 
 // Models: the ones on this Mac to choose from, then the ones offered, each with Install and, while it comes, a bar.
-const current = v.model || 'hamitarsln/agent-terminal:0.8b'
-let installed = S.models, chosen = current
+// The best one stands alone; the rest is folded away. Our own earlier rounds and second names of the same file are not
+// listed, unless one of them is the model in use.
+let installed = S.models
+const digest = (n) => installed.find((m) => m.name === n)?.digest
+const same = (n) => n === BEST || !!digest(n) && digest(n) === digest(BEST)
+const current = !v.model || same(v.model) ? BEST : v.model
+let chosen = current, open = current !== BEST
+const asked = new Set()                            // downloads started by a click here: those get chosen when they end
 const pulls = {}                                   // name -> { layers: {digest: [completed, total]}, status, error }
 for (const n of S.pulling || []) pulls[n] = { layers: {}, status: 'pulling' }
 function models() {
   const have = new Set(installed.map((m) => m.name))
   const rows = [...installed, ...OFFERED.filter(([n]) => !have.has(n)).map(([name, size]) => ({ name, size, missing: true }))]
   if (!rows.some((m) => m.name === chosen)) rows.push({ name: chosen, size: 0, missing: true })
-  $('models').innerHTML = rows.map((m) => {
+  const ours = (n) => /(^|\/)agent-terminal(:|$)/.test(n)
+  const others = rows.filter((m) => m.name !== BEST && (!ours(m.name) || m.name === current))
+  const row = (m) => {
     const p = pulls[m.name], on = p && !p.error && !p.note, stopped = p?.error === 'Stopped'
     if (!m.missing) return `
       <label class="model"><input type="radio" name="model" value="${esc(m.name)}" ${m.name === chosen ? 'checked' : ''}>
-        <span><b>${esc(m.name)}</b><small>${esc(p?.note || NOTES[m.name] || '')}</small></span>
+        <span><b>${esc(LABEL[m.name] || m.name)}</b><small>${esc(p?.note || NOTES[m.name] || '')}</small></span>
         <span class="size">${m.size ? mb(m.size) : ''}</span></label>`
     return `
-      <div class="model off" data-name="${esc(m.name)}"><input type="radio" name="model" value="${esc(m.name)}" disabled ${m.name === chosen ? 'checked' : ''} aria-label="${esc(m.name)}, not installed">
-        <span><b>${esc(m.name)}</b>${on ? '<progress max="1"></progress>' : ''}<small class="${p?.error && !stopped ? 'bad' : ''}">${esc(stopped ? 'Stopped · it goes on from here' : p?.error || p?.note || (on ? 'Starting' : NOTES[m.name] || 'Not installed'))}</small></span>
+      <div class="model off" data-name="${esc(m.name)}"><input type="radio" name="model" value="${esc(m.name)}" disabled ${m.name === chosen ? 'checked' : ''} aria-label="${esc(LABEL[m.name] || m.name)}, not installed">
+        <span><b>${esc(LABEL[m.name] || m.name)}</b>${on ? '<progress max="1"></progress>' : ''}<small class="${p?.error && !stopped ? 'bad' : ''}">${esc(stopped ? 'Stopped · it goes on from here' : p?.error || p?.note || (on ? 'Starting' : NOTES[m.name] || 'Not installed'))}</small></span>
         <span class="end"><span class="size">${m.size ? mb(m.size) : ''}</span>
           <button class="get" type="button" data-pull="${esc(m.name)}">${on ? 'Stop' : stopped ? 'Resume' : p?.error ? 'Try again' : 'Install'}</button></span></div>`
-  }).join('')
+  }
+  $('models').innerHTML = row(rows.find((m) => m.name === BEST)) +
+    `<details ${open ? 'open' : ''}><summary>Other models</summary>${others.map(row).join('')}</details>`
+  $('models').querySelector('details').ontoggle = (e) => { open = e.target.open }
   for (const n in pulls) if (!pulls[n].error && !pulls[n].note) draw(n)
 }
 // One progress line from Ollama, or the end of a download.
@@ -265,7 +279,10 @@ function draw(name) {
 }
 const pulling = (o) => {
   if (o.end) {
-    if (o.ok) { installed = o.models; pulls[o.name] = { note: 'Installed · Save to use it' }; chosen = o.name }
+    if (o.ok) { installed = o.models
+      pulls[o.name] = { note: o.name === current ? 'Installed · ready' : 'Installed · Save to use it' }
+      if (asked.delete(o.name)) chosen = o.name
+    }
     else pulls[o.name] = { error: o.error }
     models(); changed(); return
   }
@@ -280,7 +297,7 @@ $('models').onclick = (e) => {
   const b = e.target.closest('[data-pull]'); if (!b) return
   const n = b.dataset.pull, p = pulls[n]
   if (p && !p.error && !p.note) return post({ t: 'stop', name: n })
-  pulls[n] = { layers: {}, status: '' }; models(); post({ t: 'pull', name: n })
+  asked.add(n); pulls[n] = { layers: {}, status: '' }; models(); post({ t: 'pull', name: n })
 }
 $('models').addEventListener('change', (e) => { if (e.target.name === 'model') chosen = e.target.value })
 models()

@@ -6,12 +6,16 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden; }
   #t { position: absolute; inset: 6px 14px 10px 18px; }
+  /* The first download of the model: one line in the top corner, away from the prompt, gone when it is done. */
+  #get { position: absolute; z-index: 1; right: 14px; top: 6px; padding: 4px 10px; border-radius: 6px; font: 12px -apple-system, system-ui, sans-serif; box-shadow: 0 0 0 1px rgba(128, 128, 128, .3); pointer-events: none; }
+  #get[hidden] { display: none; }
   .xterm-viewport { scrollbar-width: none; }
   .xterm-viewport::-webkit-scrollbar { display: none; }
 </style>
 </head>
 <body>
 <div id="t"></div>
+<div id="get" role="status" hidden></div>
 <script src="xterm.js"></script>
 <script src="addon-fit.js"></script>
 <script type="module">
@@ -47,8 +51,22 @@ if (!/Mac/.test(navigator.platform)) term.attachCustomKeyEventHandler((e) => {
   e.preventDefault(); (e.code === 'KeyC' ? copy : paste)(); return false
 })
 listen('edit', (e) => (e.payload === 'copy' ? copy : paste)())
-// For the self-test: the screen as text.
-window.dump = () => { const b = term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) s += b.getLine(i).translateToString(true) + '\n'; return s.trimEnd() }
+// A model on its way: how much has come, then a word that it is ready, or why it is not.
+const get = document.getElementById('get'), layers = {}
+let hide, shown = ''
+listen('pulling', ({ payload: o }) => {
+  if (o.digest && o.total) layers[o.digest] = [o.completed || 0, o.total]
+  const [done, total] = Object.values(layers).reduce((a, l) => [a[0] + l[0], a[1] + l[1]], [0, 0]), mb = (n) => Math.round(n / 1e6)
+  const say = o.ok ? 'The model is ready' : o.error ? (o.error === 'Stopped' ? 'Model download stopped' : 'Model: ' + o.error)
+    : 'Getting the model' + (total ? ` · ${mb(done)} of ${mb(total)} MB` : '')
+  if (say !== shown) get.textContent = shown = say
+  get.style.color = term.options.theme.foreground; get.style.background = term.options.theme.background
+  get.hidden = false
+  clearTimeout(hide)
+  if (o.end) { for (const k in layers) delete layers[k]; hide = setTimeout(() => { get.hidden = true }, o.ok ? 4000 : 12000) }
+})
+// For the self-test: the screen as text, and the model line when it shows.
+window.dump = () => { const b = term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) s += b.getLine(i).translateToString(true) + '\n'; return s.trimEnd() + (get.hidden ? '' : `\n[${shown}]`) }
 // What the shell prints comes as raw bytes; xterm joins split UTF-8 itself.
 const out = new Channel()
 out.onmessage = (b) => term.write(new Uint8Array(b))

@@ -1,5 +1,6 @@
 // Agent Terminal: a window with the user's shell in it and the agent terminal already loaded, on macOS, Linux and Windows.
 // It starts Ollama when it opens (if nothing answers and start-model is not false) and stops only what it started.
+// If the default model is chosen and not there, it downloads it.
 // Self-test: AGENT_TERMINAL_TYPE="keys\r" AGENT_TERMINAL_DUMP=/path/out.txt [AGENT_TERMINAL_WAIT=sec]
 // [AGENT_TERMINAL_SETTINGS_JS=js] run the binary directly. AGENT_TERMINAL_CLI picks the agent-terminal program.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -31,6 +32,8 @@ fn config_path() -> PathBuf {
 const KNOWN: [&str; 16] = ["prefix", "model", "start-model", "runs-alone", "never", "show-steps", "font-family", "font-size",
     "line-height", "background", "foreground", "accent", "learn", "log", "join", "ollama"];
 type Config = HashMap<String, String>;
+/// The best model so far (model/ROUNDS.md): the default, and the one the app installs by itself.
+const BEST: &str = "hamitarsln/agent-terminal:0.8b";
 
 fn config_text(v: &Config) -> String {
     let one = |k: &str| v.get(k).map_or(String::new(), |s| s.split(['\r', '\n']).collect::<Vec<_>>().join(" ").trim().to_string());
@@ -65,7 +68,7 @@ accent = {}
 
 fn defaults() -> Config {
     let font = if cfg!(target_os = "macos") { "SF Mono" } else if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" };
-    [("prefix", "abi"), ("model", "hamitarsln/agent-terminal:0.8b"), ("start-model", "true"),
+    [("prefix", "abi"), ("model", BEST), ("start-model", "true"),
      ("runs-alone", "make-folder make-file go show clear where whoami date back read head tail search find zip"), ("never", ""),
      ("show-steps", "false"), ("font-family", font), ("font-size", "14"), ("line-height", "1.3"), ("background", "#0b0b0b"),
      ("foreground", "#e8e8e3"), ("accent", "#e3242b")].into_iter().map(|(k, v)| (k.into(), v.into())).collect()
@@ -350,12 +353,12 @@ fn models(url: &str) -> Option<Vec<Value>> {
     let mut r = agent(Some(Duration::from_secs(3))).get(&format!("{url}/api/tags")).call().ok()?;
     if r.status() != 200 { return None }
     let v: Value = r.body_mut().read_json().ok()?;
-    let mut m: Vec<(String, u64)> = v["models"].as_array()?.iter().filter_map(|m| {
+    let mut m: Vec<(String, u64, String)> = v["models"].as_array()?.iter().filter_map(|m| {
         let n = m["name"].as_str()?;
-        Some((n.strip_suffix(":latest").unwrap_or(n).to_string(), m["size"].as_u64().unwrap_or(0)))
+        Some((n.strip_suffix(":latest").unwrap_or(n).to_string(), m["size"].as_u64().unwrap_or(0), m["digest"].as_str().unwrap_or("").to_string()))
     }).collect();
     m.sort_by_key(|x| x.1);
-    Some(m.into_iter().map(|(name, size)| json!({ "name": name, "size": size })).collect())
+    Some(m.into_iter().map(|(name, size, digest)| json!({ "name": name, "size": size, "digest": digest })).collect())
 }
 
 /// Starts `ollama serve` if nothing answers and this app has not started one that still runs. Blocks up to a second.
@@ -378,6 +381,24 @@ fn ensure_server(app: &AppHandle) {
     *s = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok();
 }
 
+/// The model the settings name, ready to answer: the server started (unless start-model is false) and, when the
+/// default model is the one named and Ollama does not have it, that model downloaded. Any other model is the user's to install.
+fn ready(app: &AppHandle) {
+    let (c, _) = read_config();
+    let starts = c.get("start-model").map(String::as_str) != Some("false");
+    if starts { ensure_server(app) }
+    if c.get("model").is_some_and(|m| m != BEST) { return }
+    let url = ollama_url(&c);
+    for _ in 0..if starts { 40 } else { 1 } {
+        if let Some(list) = models(&url) {
+            if !list.iter().any(|m| m["name"] == BEST) { pull(app.clone(), BEST.into(), false) }
+            return;
+        }
+        sleep(Duration::from_millis(250));
+    }
+    if starts { let _ = app.emit_to("main", "pulling", json!({ "name": BEST, "end": true, "error": "Ollama does not answer. Is it installed? ollama.com/download" })); }
+}
+
 fn stop_server(app: &AppHandle) {
     if let Some(mut c) = app.state::<St>().server.lock().unwrap().take() {
         // SIGTERM, so Ollama stops its model runners too.
@@ -389,11 +410,17 @@ fn stop_server(app: &AppHandle) {
     }
 }
 
-/// Download a model through Ollama's own API. Its progress lines go to the settings page as they come; a model
+/// A name Ollama can have: model, model:tag or owner/model:tag.
+fn model_name(name: &str) -> bool {
+    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c));
+    let (path, tag) = name.split_once(':').unwrap_or((name, "latest"));
+    ok(tag) && path.split('/').count() <= 2 && path.split('/').all(ok)
+}
+
+/// Download a model through Ollama's own API. Its progress lines go to both windows as they come; a model
 /// stopped half way resumes where it was the next time. If Ollama does not answer, start it once and try again.
 fn pull(app: AppHandle, name: String, retry: bool) {
-    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c));
-    if !match name.split_once(':') { Some((m, t)) => ok(m) && ok(t), None => ok(&name) } { return }
+    if !model_name(&name) { return }
     let stop = Arc::new(AtomicBool::new(false));
     {
         let st = app.state::<St>();
@@ -402,7 +429,7 @@ fn pull(app: AppHandle, name: String, retry: bool) {
         p.insert(name.clone(), stop.clone());
     }
     spawn(move || {
-        let tell = |o: Value| { let _ = app.emit_to("settings", "pulling", o); };
+        let tell = |o: Value| { let _ = app.emit("pulling", o); };
         let url = ollama_url(&read_config().0);
         let mut end = json!({ "name": name, "end": true });
         match agent(None).post(&format!("{url}/api/pull")).send_json(json!({ "model": name })) {
@@ -499,9 +526,9 @@ async fn settings(app: AppHandle, t: String, v: Option<Config>, name: Option<Str
             }
             std::fs::write(config_path(), config_text(&c)).map_err(|e| e.to_string())?;
             let (c, mut bad) = read_config();
-            if c.get("model") != was_model.as_ref() && c.get("start-model").map(String::as_str) != Some("false") {
+            if c.get("model") != was_model.as_ref() {
                 let a = app.clone();
-                spawn(move || ensure_server(&a));   // a new model needs its server
+                spawn(move || ready(&a));   // a new model needs its server
             }
             let l = look(&c, &mut bad);
             let _ = app.emit_to("main", "look", l);
@@ -554,10 +581,8 @@ fn main() {
         })
         .setup(|app| {
             let (c, _) = read_config();
-            if c.get("start-model").map(String::as_str) != Some("false") {
-                let a = app.handle().clone();
-                spawn(move || ensure_server(&a));
-            }
+            let a = app.handle().clone();
+            spawn(move || ready(&a));
             let b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Agent Terminal").inner_size(920.0, 580.0).center().theme(Some(Theme::Dark)).background_color(background(&c));
             #[cfg(target_os = "macos")]
@@ -573,4 +598,10 @@ fn main() {
             stop_server(app);
         }
     });
+}
+
+#[test]
+fn model_names() {
+    for n in [BEST, "qwen3.5:4b", "agent-terminal"] { assert!(model_name(n), "{n}") }
+    for n in ["", "a/b/c:d", "/a", "a/", "a:", "a b", "a\nb"] { assert!(!model_name(n), "{n:?}") }
 }

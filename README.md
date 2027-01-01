@@ -41,7 +41,7 @@ The line puts the program in `~/.local/bin` (Windows: `%LOCALAPPDATA%\agent-term
 
 With Rust you can build it instead: `cargo install --git https://github.com/hamitarsln/agent-terminal agent-terminal`. That builds llama.cpp too, so it needs CMake and a C++ compiler; `--no-default-features` leaves it out and uses Ollama.
 
-**The app** is a window with the terminal already loaded. Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): `Agent.Terminal_0.3.1_aarch64.dmg` (Apple silicon) or `_x64.dmg` (Intel) for macOS; for Windows 10 and 11, `Agent.Terminal_0.2.0_x64-setup.exe` from the [v0.2.0 release](https://github.com/hamitarsln/agent-terminal/releases/tag/v0.2.0). It starts Ollama when nothing serves it, and its settings (Cmd-, or Ctrl-,) change the word, the model and which jobs run alone. It is not signed yet:
+**The app** is a window with the terminal already loaded. Get it from the [latest release](https://github.com/hamitarsln/agent-terminal/releases/latest): `Agent.Terminal_0.3.2_aarch64.dmg` (Apple silicon) or `_x64.dmg` (Intel) for macOS, `Agent.Terminal_0.3.2_x64-setup.exe` for Windows 10 and 11. It needs [Ollama](https://ollama.com/download). It starts Ollama when nothing serves it, downloads the model on its first start if it is missing (444 MB), and its settings (Cmd-, or Ctrl-,) change the word, the model and which jobs run alone. It is not signed yet:
 
 - macOS: run `xattr -dr com.apple.quarantine "/Applications/Agent Terminal.app"` once, or use System Settings → Privacy & Security → Open Anyway.
 - Windows: SmartScreen warns about an unknown publisher. Choose More info → Run anyway.
